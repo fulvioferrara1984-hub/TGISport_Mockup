@@ -436,7 +436,7 @@
     $('errore-logo').hidden = true;
     caricamento(true);
     try {
-      const s = await L.carica(file);
+      const s = await L.carica(file, { avviso: (t) => avvisa(t) });
       l.sorgente = s;
       l.coloreScelto = false;
       // il nome brand viene proposto dal nome del file, ma non sovrascrive quello scritto a mano

@@ -1,4 +1,4 @@
-/* Mockup Studio — caricamento e analisi dei loghi (.ai, .pdf, .svg, .png, .jpg, .webp). */
+/* Mockup Studio — caricamento e analisi dei loghi (.ai, .pdf, .eps, .svg, .png, .jpg, .webp). */
 (function (MK) {
   'use strict';
 
@@ -10,6 +10,24 @@
     lib: ['pdf.min.js', 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ=='],
     worker: ['pdf.worker.min.js', 'sha512-BbrZ76UNZq5BhH7LL7pn9A4TKQpQeNCHOo65/akfelcIBbcVvYWOFQKPXIrykE3qZxYjmDX573oa4Ywsc7rpTw=='],
   };
+  // Ghostscript compilato in WebAssembly (AGPL, github.com/okathira/ghostpdl-wasm): converte gli EPS in PDF.
+  // Si scarica solo al primo EPS (~15 MB, poi resta nella cache del browser).
+  const GHOSTSCRIPT = {
+    base: 'https://cdn.jsdelivr.net/npm/@okathira/ghostpdl-wasm@1.1.0/dist/',
+    js: ['gs.js', 'sha384-E+KJmmy13W59F8aes62qrMVHH3b/weTQh9ertUvUWv+1Lm3L5uZcCtopUCVnIrN7'],
+    wasm: ['gs.wasm', 'sha384-8hixs5koiMXPLy/RVeIgc3JdojHeuKk5Bj89AToreGdCzSGeblhanRGUjhbOuJ6m'],
+  };
+  const ARGOMENTI_EPS = [
+    '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dEPSCrop', '-dAutoRotatePages=/None',
+    // immagini interne né ricampionate né ricompresse in JPEG
+    '-dAutoFilterColorImages=false', '-dAutoFilterGrayImages=false',
+    '-dColorImageFilter=/FlateEncode', '-dGrayImageFilter=/FlateEncode',
+    '-dDownsampleColorImages=false', '-dDownsampleGrayImages=false', '-dDownsampleMonoImages=false',
+    // CMYK e Pantone in RGB con la gestione colore di Ghostscript (più fedele di pdf.js)
+    '-sColorConversionStrategy=RGB', '-sProcessColorModel=DeviceRGB',
+    '-sDEVICE=pdfwrite', '-sOutputFile=/out.pdf', '/in.eps',
+  ];
+  const ERRORE_EPS = 'Could not read the EPS file: export the logo as PDF, SVG or PNG.';
 
   function estensione(nome) {
     const m = /\.([a-z0-9]+)$/i.exec(nome || '');
@@ -42,6 +60,64 @@
       });
     }
     return pdfjsPromessa;
+  }
+
+  async function scaricaVerificato(nome, integrity) {
+    const r = await fetch(GHOSTSCRIPT.base + nome, { integrity, credentials: 'omit' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r;
+  }
+
+  let ghostscriptPromessa = null;
+  function caricaGhostscript() {
+    if (!ghostscriptPromessa) {
+      ghostscriptPromessa = (async () => {
+        const [js, wasm] = await Promise.all([
+          scaricaVerificato(...GHOSTSCRIPT.js).then((r) => r.text()),
+          scaricaVerificato(...GHOSTSCRIPT.wasm).then((r) => r.arrayBuffer()),
+        ]);
+        // gs.js è un modulo ES: importato da un Blob dopo il controllo di integrità (funziona anche da file://)
+        const url = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+        let modulo;
+        try { modulo = await import(url); } finally { URL.revokeObjectURL(url); }
+        return { fabbrica: modulo.default, compilato: await WebAssembly.compile(wasm) };
+      })().catch((e) => {
+        ghostscriptPromessa = null;
+        console.warn('Ghostscript:', e);
+        throw new Error('Reading .eps files requires an internet connection (Ghostscript library).');
+      });
+    }
+    return ghostscriptPromessa;
+  }
+
+  // EPS → PDF (RGB) con un'istanza nuova di Ghostscript per ogni file, così non resta stato tra un logo e l'altro.
+  async function epsInPdf(bytes) {
+    const gs = await caricaGhostscript();
+    const messaggi = [];
+    let pdf = null;
+    try {
+      let fallito;
+      const errore = new Promise((ok, ko) => { fallito = ko; });
+      const M = await Promise.race([errore, gs.fabbrica({
+        print: (t) => messaggi.push(t),
+        printErr: (t) => messaggi.push(t),
+        instantiateWasm(importazioni, pronto) {
+          // se l'istanza non si crea, Emscripten resterebbe in attesa per sempre
+          WebAssembly.instantiate(gs.compilato, importazioni).then((istanza) => pronto(istanza, gs.compilato), fallito);
+          return {};
+        },
+      })]);
+      M.FS.writeFile('/in.eps', new Uint8Array(bytes));
+      // callMain modifica l'array che riceve: sempre una copia
+      if (M.callMain(ARGOMENTI_EPS.slice()) === 0) pdf = M.FS.readFile('/out.pdf');
+    } catch (e) {
+      messaggi.push(String(e && e.message || e));
+    }
+    if (!pdf || !pdf.length) {
+      console.warn('Ghostscript:', messaggi.join('\n'));
+      throw new Error(ERRORE_EPS);
+    }
+    return pdf;
   }
 
   function caricaImmagine(url) {
@@ -187,23 +263,39 @@
     return Object.assign(r, { pdf, pagine: pdf.numPages });
   }
 
-  /** Legge un file logo e lo restituisce come canvas (non rifilato) con i metadati utili. */
-  async function carica(file) {
+  async function daEps(file, bytes, opzioni) {
+    if (!ghostscriptPromessa && opzioni && opzioni.avviso) opzioni.avviso('Loading the EPS converter (about 15 MB, first time only)…');
+    const pdf = await epsInPdf(bytes);
+    try {
+      return await daPdf(file, pdf);
+    } catch (e) {
+      if (/internet connection/.test(e.message)) throw e; // pdf.js non raggiungibile
+      throw new Error(ERRORE_EPS);
+    }
+  }
+
+  /**
+   * Legge un file logo e lo restituisce come canvas (non rifilato) con i metadati utili.
+   * opzioni.avviso(testo): facoltativa, per i messaggi informativi (es. primo EPS).
+   */
+  async function carica(file, opzioni) {
     const ext = estensione(file.name);
     const bytes = await file.arrayBuffer();
     let r, vettoriale = false;
     if (ext === 'ai' || ext === 'pdf' || file.type === 'application/pdf' || file.type === 'application/illustrator') {
       r = await daPdf(file, bytes); vettoriale = true;
+    } else if (ext === 'eps' || ext === 'epsf') {
+      r = await daEps(file, bytes, opzioni); vettoriale = true;
     } else if (ext === 'svg' || file.type === 'image/svg+xml') {
       r = await daSvg(file); vettoriale = true;
     } else if (/^(png|jpe?g|webp|gif|bmp|avif)$/.test(ext) || /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(file.type)) {
       r = await daRaster(file);
-    } else if (ext === 'eps' || ext === 'ps') {
-      throw new Error('Browsers cannot read EPS files: export the logo as PDF, SVG or PNG (or as a PDF-compatible .ai).');
+    } else if (ext === 'ps') {
+      throw new Error('PostScript (.ps) files are not supported: export the logo as PDF, SVG or PNG.');
     } else if (ext === 'psd' || ext === 'tif' || ext === 'tiff') {
       throw new Error('.' + ext + ' files are not supported: export the logo as PNG (with transparency) or PDF.');
     } else {
-      throw new Error('Unrecognised format (.' + (ext || '?') + '). Use .ai, .pdf, .svg, .png or .jpg.');
+      throw new Error('Unrecognised format (.' + (ext || '?') + '). Use .ai, .pdf, .eps, .svg, .png or .jpg.');
     }
     return {
       nome: file.name,
