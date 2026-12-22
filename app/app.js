@@ -46,6 +46,7 @@
     altraZona: false,      // altra zona della foto accesa (vale solo se il template ne ha le posizioni)
     attive: {},            // chiave cliente e scena -> Set(id posizioni), con un solo brand per zona
     assegnate: {},         // chiave cliente e scena -> Map(id posizione -> indice del logo), con due brand
+    note: {},              // chiave cliente e scena -> id delle posizioni per il logo già viste (vedi allineaScelte)
     variante: {},          // id scena -> id della competizione scelta (voluto: resta passando da un cliente all'altro)
     grafiche: {},          // id competizione -> canvas della grafica (scena corrente)
     zoom: 'intera',
@@ -128,6 +129,21 @@
     const id = stato.chiave;
     if (!stato.assegnate[id]) stato.assegnate[id] = new Map(stato.scena.posizioni.filter((p) => !p.fissa).map((p, i) => [p.id, i % 2]));
     return stato.assegnate[id];
+  }
+
+  // Allinea le scelte alle posizioni della foto aperta: quelle nuove (prima apertura, oppure aggiunte dall'editor)
+  // partono con il logo, quelle eliminate spariscono, le altre restano come le ha lasciate l'utente.
+  function allineaScelte() {
+    const k = stato.chiave;
+    const ids = stato.scena.posizioni.filter((p) => !p.fissa).map((p) => p.id);
+    const nuova = (id) => !(stato.note[k] || []).includes(id);
+    stato.attive[k] = new Set(ids.filter((id) => nuova(id) || stato.attive[k].has(id)));
+    const a = stato.assegnate[k];
+    if (a) {
+      for (const id of [...a.keys()]) if (!ids.includes(id)) a.delete(id);
+      ids.forEach((id, i) => { if (nuova(id)) a.set(id, i % 2); });
+    }
+    stato.note[k] = ids;
   }
 
   // Posizioni che ricevono un logo nel mockup.
@@ -311,7 +327,7 @@
     stato.scena = scena;
     stato.chiave = chiaveScena(stato.template.id, scena.id);
     $('sel-scena').value = id;
-    if (!stato.attive[stato.chiave]) stato.attive[stato.chiave] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
+    allineaScelte();
     spuntaZona();
     const varianti = scena.varianti || [];
     if (varianti.length && !varianti.some((v) => v.id === stato.variante[scena.id])) stato.variante[scena.id] = varianti[0].id;
@@ -1236,14 +1252,7 @@
     if (stato.template && stato.template.id === id) {
       stato.template = MK.template.registrati[id];
       const scena = stato.scena && stato.template.scene.find((s) => s.id === stato.scena.id);
-      if (scena) {
-        stato.scena = scena;
-        const chiave = chiaveScena(id, scena.id);
-        const attive = stato.attive[chiave];
-        if (attive) stato.attive[chiave] = new Set([...attive].filter((pid) => scena.posizioni.some((p) => p.id === pid)));
-        const a = stato.assegnate[chiave];
-        if (a) for (const pid of [...a.keys()]) if (!scena.posizioni.some((p) => p.id === pid && !p.fissa)) a.delete(pid);
-      }
+      if (scena) stato.scena = scena;
       await selezionaCliente(id);
     }
   }
