@@ -184,7 +184,15 @@
       nome.addEventListener('input', () => { p.nome = nome.value; segnaModifica(); });
       nome.addEventListener('change', () => { if (!p.nome.trim()) { p.nome = 'Position ' + (i + 1); nome.value = p.nome; } });
       const ruolo = el.querySelector('.ruolo');
+      const zona = C.zonaDi(s, p);
       ruolo.hidden = !rettangolo;
+      if (zona) {
+        // posizione dell'altra zona: riceve sempre il suo logo, quindi al posto del ruolo ci sono nome e misure
+        const etichetta = document.createElement('span');
+        etichetta.className = 'zona';
+        etichetta.textContent = MK.TIPI[zona].nome + ' · ' + C.descrizioneFormato(MK.TIPI[zona]);
+        ruolo.replaceWith(etichetta);
+      }
       ruolo.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.ruolo === 'competizione') === !!p.fissa)));
       ruolo.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-ruolo]');
@@ -333,6 +341,7 @@
     $('ed-blocco-spessore').hidden = !rettangolo;
     $('ed-blocco-competizioni').hidden = !rettangolo;
     $('ed-aggiungi-comp').hidden = !rettangolo;
+    $('ed-blocco-zona').hidden = !s || !MK.TIPI[s.tipo].altraZona;
     $('ed-aggiungi-pos').textContent = rettangolo ? '+ Logo position' : '+ Add position';
     if (!rettangolo) return;
     const sp = s.spessore;
@@ -422,17 +431,22 @@
     if (!s || !ed.immagine) { ed.composto = null; disegna(); return; }
     if (!$('ed-prova').checked || !s.posizioni.length) { ed.composto = null; disegna(); return; }
     const f = formato(s);
-    const prova = C.artworkProva(f);
+    const prove = {};   // grafica di prova di ogni formato presente nella foto
+    const provaPer = (p) => {
+      const fp = C.formatoPosizione(s, p);
+      return prove[fp.sigla] || (prove[fp.sigla] = C.artworkProva(fp));
+    };
     const grafica = graficaAnteprima(s);
     const c = MK.render.creaCanvas(ed.immagine.naturalWidth, ed.immagine.naturalHeight);
     MK.render.contesto(c).drawImage(ed.immagine, 0, 0);
     const ctx = MK.render.contesto(c);
     for (const p of s.posizioni) {
-      const art = p.fissa && grafica ? grafica : prova;
+      const diProva = !(p.fissa && grafica);
+      const art = diProva ? provaPer(p) : grafica;
       if (s.spessore && f.forma === 'rettangolo') C.disegnaSpessore(ctx, s.spessore, p.punti);
       try {
         const H = G.omografiaPosizione(f.forma, art.width, art.height, p.punti, p.bordo);
-        MK.render.deforma(c, art, H, { campioni: bozza ? 1 : 3, opacita: art === prova ? 0.82 : 1 });
+        MK.render.deforma(c, art, H, { campioni: bozza ? 1 : 3, opacita: diProva ? 0.82 : 1 });
       } catch (e) { /* punti degeneri durante il trascinamento */ }
     }
     ed.composto = c;
@@ -800,7 +814,8 @@
     const s = scena();
     if (!s || !ed.immagine) return;
     const competizione = ruolo === 'competizione';
-    const f = formato(s);
+    const zona = ruolo === 'zona' ? MK.TIPI[s.tipo].altraZona : null;
+    const f = zona ? MK.TIPI[zona] : formato(s);
     const { w, h } = dimPalco();
     const c = aImmagine(w / 2, h / 2);
     const iw = ed.immagine.naturalWidth;
@@ -815,13 +830,15 @@
     }
     const n = s.posizioni.length + 1;
     const nComp = s.posizioni.filter((x) => x.fissa).length + 1;
+    const nZona = s.posizioni.filter((x) => C.zonaDi(s, x)).length + 1;
     const p = {
-      id: idUnico((competizione ? 'competizione-' : 'posizione-') + n, s.posizioni.map((x) => x.id)),
-      nome: f.forma === 'cerchio' ? 'Centre circle' : competizione ? 'Competition ' + nComp : 'Position ' + n,
+      id: idUnico(zona ? 'zona-' + nZona : (competizione ? 'competizione-' : 'posizione-') + n, s.posizioni.map((x) => x.id)),
+      nome: zona ? f.nome + (nZona > 1 ? ' ' + nZona : '') : f.forma === 'cerchio' ? 'Centre circle' : competizione ? 'Competition ' + nComp : 'Position ' + n,
       punti: punti.map((q) => [arrot(q[0]), arrot(q[1])]),
       bordo: 0,
     };
     if (competizione) p.fissa = true;
+    if (zona) p.tipo = zona;
     s.posizioni.push(p);
     ed.posId = p.id;
     ed.punto = null;
@@ -1027,6 +1044,7 @@
     });
     $('ed-aggiungi-pos').addEventListener('click', () => aggiungiPosizione('logo'));
     $('ed-aggiungi-comp').addEventListener('click', () => aggiungiPosizione('competizione'));
+    $('ed-aggiungi-zona').addEventListener('click', () => aggiungiPosizione('zona'));
     $('ed-copia-comp').addEventListener('change', (e) => {
       const id = e.target.value;
       e.target.value = '';
