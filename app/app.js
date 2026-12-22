@@ -38,14 +38,15 @@
     template: null,
     tipo: 'CC',
     scena: null,
+    chiave: null,          // cliente e scena aperti (vedi chiaveScena)
     immagine: null,
     loghi: [nuovoLogo(), nuovoLogo()],
     attivo: 0,             // indice del logo che si sta modificando (schede Logo 1 / Logo 2)
     piuBrand: false,       // scelta "Two brands" (vale solo per le tipologie che lo prevedono)
     altraZona: false,      // altra zona della foto accesa (vale solo se il template ne ha le posizioni)
-    attive: {},            // id scena -> Set(id posizioni), con un solo brand per zona
-    assegnate: {},         // id scena -> Map(id posizione -> indice del logo), con due brand
-    variante: {},          // id scena -> id della competizione scelta
+    attive: {},            // chiave cliente e scena -> Set(id posizioni), con un solo brand per zona
+    assegnate: {},         // chiave cliente e scena -> Map(id posizione -> indice del logo), con due brand
+    variante: {},          // id scena -> id della competizione scelta (voluto: resta passando da un cliente all'altro)
     grafiche: {},          // id competizione -> canvas della grafica (scena corrente)
     zoom: 'intera',
     evidenzia: null,
@@ -80,6 +81,10 @@
 
   function formato() { return C.formatoScena(stato.scena); }
 
+  // Le scelte sulle posizioni valgono per la foto di un solo cliente: gli id delle scene sono uguali fra i clienti,
+  // quelli delle posizioni no.
+  function chiaveScena(idTemplate, idScena) { return idTemplate + '/' + idScena; }
+
   // ---------- uno o due loghi ----------
   function attivo() { return stato.loghi[stato.attivo]; }
 
@@ -108,7 +113,7 @@
   // Zona accesa = zona che si vede: se nessuna sua posizione è spuntata, si spuntano tutte.
   function spuntaZona() {
     if (!dueAree()) return;
-    const attive = stato.attive[stato.scena.id];
+    const attive = stato.attive[stato.chiave];
     const sue = stato.scena.posizioni.filter((p) => C.zonaDi(stato.scena, p));
     if (!sue.some((p) => attive.has(p.id))) sue.forEach((p) => attive.add(p.id));
   }
@@ -120,7 +125,7 @@
 
   // Con due brand: logo di ogni posizione (all'inizio alternati nell'ordine delle posizioni: 1, 2, 1…).
   function assegnazioni() {
-    const id = stato.scena.id;
+    const id = stato.chiave;
     if (!stato.assegnate[id]) stato.assegnate[id] = new Map(stato.scena.posizioni.filter((p) => !p.fissa).map((p, i) => [p.id, i % 2]));
     return stato.assegnate[id];
   }
@@ -128,7 +133,7 @@
   // Posizioni che ricevono un logo nel mockup.
   function posizioniScelte() {
     if (dueBrand()) return [...assegnazioni().keys()];
-    const attive = stato.attive[stato.scena.id];
+    const attive = stato.attive[stato.chiave];
     return posizioniElenco().map((p) => p.id).filter((id) => attive.has(id));
   }
 
@@ -304,8 +309,9 @@
     const scena = stato.template.scene.find((s) => s.id === id);
     if (!scena) return;
     stato.scena = scena;
+    stato.chiave = chiaveScena(stato.template.id, scena.id);
     $('sel-scena').value = id;
-    if (!stato.attive[scena.id]) stato.attive[scena.id] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
+    if (!stato.attive[stato.chiave]) stato.attive[stato.chiave] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
     spuntaZona();
     const varianti = scena.varianti || [];
     if (varianti.length && !varianti.some((v) => v.id === stato.variante[scena.id])) stato.variante[scena.id] = varianti[0].id;
@@ -388,7 +394,7 @@
     const scegliere = posizioniElenco();
     const due = dueBrand();
     // con una sola posizione l'elenco non serve, a meno che sia stata tolta quando ce n'erano altre
-    const inutile = scegliere.length < 2 && scegliere.every((p) => stato.attive[stato.scena.id].has(p.id));
+    const inutile = scegliere.length < 2 && scegliere.every((p) => stato.attive[stato.chiave].has(p.id));
     for (const pos of scegliere) {
       const el = due ? rigaAssegna(pos) : rigaPosizione(pos);
       el.addEventListener('mouseenter', () => { stato.evidenzia = pos.id; disegnaSovrapposto(); });
@@ -405,7 +411,7 @@
 
   // Un solo brand: la spunta decide se la posizione riceve il logo.
   function rigaPosizione(pos) {
-    const attive = stato.attive[stato.scena.id];
+    const attive = stato.attive[stato.chiave];
     const el = document.createElement('label');
     el.className = 'posizione' + (attive.has(pos.id) ? ' attiva' : '');
     const cb = document.createElement('input');
@@ -1232,8 +1238,10 @@
       const scena = stato.scena && stato.template.scene.find((s) => s.id === stato.scena.id);
       if (scena) {
         stato.scena = scena;
-        stato.attive[scena.id] = new Set([...(stato.attive[scena.id] || [])].filter((pid) => scena.posizioni.some((p) => p.id === pid)));
-        const a = stato.assegnate[scena.id];
+        const chiave = chiaveScena(id, scena.id);
+        const attive = stato.attive[chiave];
+        if (attive) stato.attive[chiave] = new Set([...attive].filter((pid) => scena.posizioni.some((p) => p.id === pid)));
+        const a = stato.assegnate[chiave];
         if (a) for (const pid of [...a.keys()]) if (!scena.posizioni.some((p) => p.id === pid && !p.fissa)) a.delete(pid);
       }
       await selezionaCliente(id);
