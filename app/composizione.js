@@ -8,9 +8,10 @@
   // Aggiungere una tipologia qui basta per averla in tutta la piattaforma; una scena può sovrascrivere w/h con `formato`.
   // piuBrand: nello stesso mockup si possono mettere due brand diversi, uno per posizione.
   // altraZona: nella stessa foto si possono segnare anche posizioni di quest'altra tipologia, con logo e PNG propri.
+  // tappeti: anche le posizioni per il logo sono tappeti, quindi hanno lo spessore (vedi spessoreDi).
   MK.TIPI = {
     CC: { sigla: 'CC', nome: 'Centre circle', forma: 'cerchio', w: 500, h: 500, dimensione: 0.8 },
-    MATS: { sigla: 'MATS', nome: 'Mats', forma: 'rettangolo', w: 900, h: 100, dimensione: 0.7, piuBrand: true },
+    MATS: { sigla: 'MATS', nome: 'Mats', forma: 'rettangolo', w: 900, h: 100, dimensione: 0.7, piuBrand: true, tappeti: true },
     ADDITIONAL: { sigla: 'Additional', nome: 'Additional', forma: 'rettangolo', w: 248, h: 100, dimensione: 0.7, altraZona: 'RETROPORTA_GROUND' },
     RETROPORTA_GROUND: { sigla: 'Retroporta_ground', nome: 'Behind goal ground', forma: 'rettangolo', w: 700, h: 200, dimensione: 0.7 },
     RETROPORTA_VERTICAL: { sigla: 'Retroporta_vertical', nome: 'Behind goal vertical', forma: 'rettangolo', w: 480, h: 181, dimensione: 0.7 },
@@ -127,6 +128,13 @@
   // l'inviluppo convesso di faccia e retro, poi la grafica copre la faccia e resta visibile solo lo spessore.
   const SPESSORE_PREDEFINITO = { colore: '#a0a0a0', profondita: 4, lato: 'auto' };
 
+  // Spessore di una posizione, null se non ce l'ha. Nelle foto Mats lo hanno tutte; nelle altre (Additional, Behind goal)
+  // solo i tappeti delle competizioni, perché lì la grafica del brand non è un tappeto.
+  function spessoreDi(scena, pos) {
+    const f = formatoScena(scena);
+    return f.forma === 'rettangolo' && (f.tappeti || pos.fissa) && scena.spessore || null;
+  }
+
   function vettoreSpessore(spessore, punti) {
     const d = Number(spessore && spessore.profondita) || 0;
     if (d <= 0) return null;
@@ -170,15 +178,15 @@
    * Disegna il mockup: immagine di base, poi la grafica della competizione nelle posizioni fisse
    * (opzioni.grafica, se c'è) e infine l'artwork del brand nelle posizioni scelte.
    * artwork è un canvas per tutte le posizioni, oppure una funzione (posizione) → canvas quando i brand sono più di uno.
-   * Se l'immagine ha lo spessore impostato, ogni tappeto disegnato riceve prima la sua sagoma grigia.
+   * Se l'immagine ha lo spessore impostato, ogni tappeto disegnato riceve prima la sua sagoma grigia (vedi spessoreDi).
    */
   function mockup(immagine, scena, artwork, idPosizioni, opzioni) {
     const c = R.creaCanvas(immagine.naturalWidth || immagine.width, immagine.naturalHeight || immagine.height);
     const ctx = R.contesto(c);
     ctx.drawImage(immagine, 0, 0);
     const formato = formatoScena(scena);
-    const spessore = formato.forma === 'rettangolo' ? scena.spessore : null;
     const disegna = (art, pos) => {
+      const spessore = spessoreDi(scena, pos);
       if (spessore) disegnaSpessore(ctx, spessore, pos.punti);
       const H = MK.geo.omografiaPosizione(formato.forma, art.width, art.height, pos.punti, pos.bordo);
       R.deforma(c, art, H, opzioni);
@@ -211,5 +219,5 @@
     ctx.closePath();
   }
 
-  MK.composizione = { SPESSORE_PREDEFINITO, disegnaSpessore, descrizioneFormato, formatoScena, zonaDi, formatoPosizione, componi, adattaComposto, artworkProva, mockup, mascheraCerchio, tracciaContorno };
+  MK.composizione = { SPESSORE_PREDEFINITO, spessoreDi, disegnaSpessore, descrizioneFormato, formatoScena, zonaDi, formatoPosizione, componi, adattaComposto, artworkProva, mockup, mascheraCerchio, tracciaContorno };
 })(window.MK = window.MK || {});

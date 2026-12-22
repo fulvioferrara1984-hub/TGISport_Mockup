@@ -344,6 +344,9 @@
     $('ed-blocco-zona').hidden = !s || !MK.TIPI[s.tipo].altraZona;
     $('ed-aggiungi-pos').textContent = rettangolo ? '+ Logo position' : '+ Add position';
     if (!rettangolo) return;
+    $('ed-nota-spessore').textContent = (formato(s).tappeti
+      ? 'Applies to every mat in this image, competition mats included.'
+      : 'In this image it applies only to the competition mats: logo positions have no thickness.') + ' The production PNG has no thickness.';
     const sp = s.spessore;
     $('ed-spessore').checked = !!sp;
     $('ed-spessore-campi').hidden = !sp;
@@ -443,7 +446,8 @@
     for (const p of s.posizioni) {
       const diProva = !(p.fissa && grafica);
       const art = diProva ? provaPer(p) : grafica;
-      if (s.spessore && f.forma === 'rettangolo') C.disegnaSpessore(ctx, s.spessore, p.punti);
+      const spessore = C.spessoreDi(s, p);
+      if (spessore) C.disegnaSpessore(ctx, spessore, p.punti);
       try {
         const H = G.omografiaPosizione(f.forma, art.width, art.height, p.punti, p.bordo);
         MK.render.deforma(c, art, H, { campioni: bozza ? 1 : 3, opacita: diProva ? 0.82 : 1 });
