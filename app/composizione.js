@@ -7,10 +7,11 @@
   // Tipologie di mockup e formati di produzione (la sigla finisce nel nome dei file: Brand_<sigla>.png/.jpg).
   // Aggiungere una tipologia qui basta per averla in tutta la piattaforma; una scena può sovrascrivere w/h con `formato`.
   // piuBrand: nello stesso mockup si possono mettere due brand diversi, uno per posizione.
+  // altraZona: nella stessa foto si possono segnare anche posizioni di quest'altra tipologia, con logo e PNG propri.
   MK.TIPI = {
     CC: { sigla: 'CC', nome: 'Centre circle', forma: 'cerchio', w: 500, h: 500, dimensione: 0.8 },
     MATS: { sigla: 'MATS', nome: 'Mats', forma: 'rettangolo', w: 900, h: 100, dimensione: 0.7, piuBrand: true },
-    ADDITIONAL: { sigla: 'Additional', nome: 'Additional', forma: 'rettangolo', w: 248, h: 100, dimensione: 0.7 },
+    ADDITIONAL: { sigla: 'Additional', nome: 'Additional', forma: 'rettangolo', w: 248, h: 100, dimensione: 0.7, altraZona: 'RETROPORTA_GROUND' },
     RETROPORTA_GROUND: { sigla: 'Retroporta_ground', nome: 'Behind goal ground', forma: 'rettangolo', w: 700, h: 200, dimensione: 0.7 },
     RETROPORTA_VERTICAL: { sigla: 'Retroporta_vertical', nome: 'Behind goal vertical', forma: 'rettangolo', w: 480, h: 181, dimensione: 0.7 },
   };
@@ -22,6 +23,17 @@
   function formatoScena(scena) {
     const base = MK.TIPI[scena.tipo];
     return Object.assign({}, base, scena.formato || {});
+  }
+
+  // Tipologia della posizione quando appartiene all'altra zona della foto (es. Behind goal ground in una foto Additional).
+  // Se la tipologia della foto non la prevede, il segno resta nel template ma viene ignorato.
+  function zonaDi(scena, pos) {
+    return pos.tipo && !pos.fissa && pos.tipo === MK.TIPI[scena.tipo].altraZona ? pos.tipo : null;
+  }
+
+  function formatoPosizione(scena, pos) {
+    const zona = zonaDi(scena, pos);
+    return zona ? Object.assign({}, MK.TIPI[zona]) : formatoScena(scena);
   }
 
   /**
@@ -199,5 +211,5 @@
     ctx.closePath();
   }
 
-  MK.composizione = { SPESSORE_PREDEFINITO, disegnaSpessore, descrizioneFormato, formatoScena, componi, adattaComposto, artworkProva, mockup, mascheraCerchio, tracciaContorno };
+  MK.composizione = { SPESSORE_PREDEFINITO, disegnaSpessore, descrizioneFormato, formatoScena, zonaDi, formatoPosizione, componi, adattaComposto, artworkProva, mockup, mascheraCerchio, tracciaContorno };
 })(window.MK = window.MK || {});
