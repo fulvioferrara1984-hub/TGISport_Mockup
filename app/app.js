@@ -341,6 +341,8 @@
       document.querySelector('#sel-area [data-area="accesa"] b').textContent = '+ ' + formatoDi(stato.loghi[1]).nome;
     }
     $('sel-logo').hidden = !due;
+    $('sel-logo').classList.toggle('aree', aree);
+    $('comp-logo').classList.toggle('nome-area', aree);
     segna('#sel-logo', 'logo', String(stato.attivo));
     document.querySelectorAll('#sel-logo button').forEach((b) => {
       const i = Number(b.dataset.logo), l = stato.loghi[i];

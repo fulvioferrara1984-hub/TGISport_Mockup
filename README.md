@@ -57,6 +57,18 @@ Nei tappeti (*Mats*) si possono mettere due loghi diversi nello stesso mockup, e
 
 Con *One brand* tutto funziona come prima.
 
+### Additional e Behind goal ground nello stesso mockup
+
+Se nella foto degli Additional il template ha anche la zona del Behind goal ground, al passo **Logo** compare la scelta **Additional only** / **+ Behind goal ground**. All'inizio è su *Additional only* e tutto funziona come sempre. Per avere entrambe le aree:
+
+1. Scegli **+ Behind goal ground**: compaiono le schede *Additional* e *Behind goal ground*. Ogni area ha il **suo file** e la **sua Composition** (sfondo, colore, dimensione, spostamento…): le modifiche valgono solo per la scheda selezionata. Se il logo è lo stesso, caricalo in entrambe.
+2. Al passo **Positions** ci sono le posizioni delle due aree: togli la spunta a quelle che non servono.
+3. Al passo **Save** scrivi il nome del brand di ogni area (se il secondo resta vuoto vale il primo). Si ottengono un PNG di produzione per area, ognuno con le sue misure, e un solo JPG:
+   - stesso brand: `Nike_Additional.png` (248 × 100), `Nike_Retroporta_ground.png` (700 × 200), `Nike_Additional_Retroporta_ground.jpg`;
+   - brand diversi: `Nike_Additional.png`, `Adidas_Retroporta_ground.png`, `Nike_Additional_Adidas_Retroporta_ground.jpg`.
+
+   Togli la spunta a uno dei PNG per salvare solo l'altro.
+
 ## Aggiungere o modificare un cliente (template)
 
 **Prima di iniziare:** servono le foto di base del cliente, 1920×1080, **pulite** (senza loghi nelle aree da usare): così le posizioni non selezionate e i loghi su sfondo trasparente mostrano la superficie vera. Le foto in PNG vengono salvate in automatico come JPG di alta qualità, per tenere leggeri i template. Lavora sulla copia della cartella del progetto sul tuo computer, con Chrome.
@@ -67,6 +79,7 @@ Nella scheda **Templates**:
 2. **Centro campo**: *+ Add image* → foto del centrocampo → tipologia *Centre circle* → *+ Add position*. Porta i 4 punti sulla linea del cerchio: *top* e *bottom* dove la linea di metà campo incrocia il cerchio, *right* e *left* all'altezza del dischetto. L'ellisse deve combaciare con il cerchio e il mirino cadere sul dischetto.
 3. **Tappeti, Additional, Retroporta ground e vertical**: *+ Add image* → foto → scegli la tipologia → una posizione per ogni area (vedi sotto). Porta i 4 angoli sull'area dove andrà la grafica, nell'ordine in cui si legge il logo (*top left*, *top right*, *bottom right*, *bottom left*).
    - Per ogni area usa **+ Logo position** (riceve il logo del brand) oppure **+ Competition position** (es. i tappeti interni enilive / 1xbet). La nuova posizione compare al centro della vista: **trascinala dall'interno** fin sulla zona giusta, poi sistema i 4 punti. Il tipo si cambia anche dopo, con *Logo / Competition* sotto il nome della posizione.
+   - **Behind goal ground nella foto degli Additional**: se nella foto *Additional* si vede anche la zona dietro la porta, aggiungila con **+ Behind goal ground position**. Nasce già con le proporzioni 700 × 200 e in *Create mockup* si accende e si spegne, con logo e PNG propri. Se ne aggiungi più d'una (es. ai due lati della porta) ricevono tutte lo stesso logo.
    - **Competizioni** (*Competitions*): la prima *Competition position* copia in automatico le competizioni da un cliente che le ha già (es. *Domestic* = enilive, *International* = 1xbet). Si possono anche copiare con *Copy from a client…* o aggiungere a mano con *+ Add artwork* (stesso formato della tipologia, es. 900×100) e rinominare. In *Create mockup* compare la scelta della competizione.
    - **Spessore dei tappeti** (*Mat thickness*, solo nel mockup, non nel PNG di produzione): spunta *Add thickness in the mockup* e scegli colore (*Colour*), profondità in pixel (*Depth*) e lato (*Side*). *Automatic* mette lo spessore in alto e sul lato corto più basso (*Goal on the left* → a sinistra, *Goal on the right* → a destra). Vale per tutti i tappeti dell'immagine, competizioni comprese.
 4. **Dai un nome chiaro alle posizioni** (es. *Outer Left*): è quello che si vede in *Create mockup*.

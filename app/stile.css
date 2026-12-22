@@ -307,6 +307,10 @@ input[type="range"] { width: 100%; accent-color: var(--accento); margin: 2px 0; 
 #sel-logo { margin-top: 8px; grid-auto-columns: minmax(0, 1fr); }
 #sel-logo button { min-width: 0; overflow: hidden; }
 #sel-logo button b, #sel-logo button small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* due aree: i nomi hanno lunghezze diverse, quindi le colonne seguono il testo */
+#sel-area, #sel-logo.aree { grid-auto-columns: auto; }
+#sel-area button b { white-space: nowrap; }
+.passo h2 .del-logo.nome-area { font-size: var(--t-12); }
 .passo h2 .del-logo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); font-size: var(--t-14); font-weight: 600; }
 .posizione.assegna { cursor: default; padding: 7px 8px 7px 11px; }
 .posizione.assegna > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
