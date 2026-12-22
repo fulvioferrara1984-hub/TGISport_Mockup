@@ -37,13 +37,14 @@
     template: null,
     tipo: 'CC',
     scena: null,
+    chiave: null,          // cliente e scena aperti (vedi chiaveScena)
     immagine: null,
     loghi: [nuovoLogo(), nuovoLogo()],
     attivo: 0,             // indice del logo che si sta modificando (schede Logo 1 / Logo 2)
     piuBrand: false,       // scelta "Two brands" (vale solo per le tipologie che lo prevedono)
-    attive: {},            // id scena -> Set(id posizioni), con un solo brand
-    assegnate: {},         // id scena -> Map(id posizione -> indice del logo), con due brand
-    variante: {},          // id scena -> id della competizione scelta
+    attive: {},            // chiave cliente e scena -> Set(id posizioni), con un solo brand
+    assegnate: {},         // chiave cliente e scena -> Map(id posizione -> indice del logo), con due brand
+    variante: {},          // id scena -> id della competizione scelta (voluto: resta passando da un cliente all'altro)
     grafiche: {},          // id competizione -> canvas della grafica (scena corrente)
     zoom: 'intera',
     evidenzia: null,
@@ -78,6 +79,10 @@
 
   function formato() { return C.formatoScena(stato.scena); }
 
+  // Le scelte sulle posizioni valgono per la foto di un solo cliente: gli id delle scene sono uguali fra i clienti,
+  // quelli delle posizioni no.
+  function chiaveScena(idTemplate, idScena) { return idTemplate + '/' + idScena; }
+
   // ---------- uno o due brand ----------
   function attivo() { return stato.loghi[stato.attivo]; }
 
@@ -89,14 +94,14 @@
 
   // Con due brand: logo di ogni posizione (all'inizio alternati nell'ordine delle posizioni: 1, 2, 1…).
   function assegnazioni() {
-    const id = stato.scena.id;
+    const id = stato.chiave;
     if (!stato.assegnate[id]) stato.assegnate[id] = new Map(stato.scena.posizioni.filter((p) => !p.fissa).map((p, i) => [p.id, i % 2]));
     return stato.assegnate[id];
   }
 
   // Posizioni che ricevono un logo nel mockup.
   function posizioniScelte() {
-    return dueBrand() ? [...assegnazioni().keys()] : [...stato.attive[stato.scena.id]];
+    return dueBrand() ? [...assegnazioni().keys()] : [...stato.attive[stato.chiave]];
   }
 
   // Logo che va in una posizione (null se nessuno).
@@ -253,8 +258,9 @@
     const scena = stato.template.scene.find((s) => s.id === id);
     if (!scena) return;
     stato.scena = scena;
+    stato.chiave = chiaveScena(stato.template.id, scena.id);
     $('sel-scena').value = id;
-    if (!stato.attive[scena.id]) stato.attive[scena.id] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
+    if (!stato.attive[stato.chiave]) stato.attive[stato.chiave] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
     const varianti = scena.varianti || [];
     if (varianti.length && !varianti.some((v) => v.id === stato.variante[scena.id])) stato.variante[scena.id] = varianti[0].id;
     aggiornaBrand();
@@ -339,7 +345,7 @@
 
   // Un solo brand: la spunta decide se la posizione riceve il logo.
   function rigaPosizione(pos) {
-    const attive = stato.attive[stato.scena.id];
+    const attive = stato.attive[stato.chiave];
     const el = document.createElement('label');
     el.className = 'posizione' + (attive.has(pos.id) ? ' attiva' : '');
     const cb = document.createElement('input');
@@ -908,7 +914,7 @@
     if (!dueBrand()) {
       if (!stato.loghi[0].sorgente) return { errore: 'Load a logo first.' };
       if (!nomeBrand(0)) return { errore: 'Enter the brand name: it is used to name the files.', campo: campoBrand(0) };
-      if (conJpg && !stato.attive[stato.scena.id].size) return { errore: 'Select at least one position for the mockup.' };
+      if (conJpg && !stato.attive[stato.chiave].size) return { errore: 'Select at least one position for the mockup.' };
       return { png: conPng ? [0] : [] };
     }
     if (!stato.loghi.some((l) => l.sorgente)) return { errore: 'Load a logo first.' };
@@ -1156,8 +1162,10 @@
       const scena = stato.scena && stato.template.scene.find((s) => s.id === stato.scena.id);
       if (scena) {
         stato.scena = scena;
-        stato.attive[scena.id] = new Set([...(stato.attive[scena.id] || [])].filter((pid) => scena.posizioni.some((p) => p.id === pid)));
-        const a = stato.assegnate[scena.id];
+        const chiave = chiaveScena(id, scena.id);
+        const attive = stato.attive[chiave];
+        if (attive) stato.attive[chiave] = new Set([...attive].filter((pid) => scena.posizioni.some((p) => p.id === pid)));
+        const a = stato.assegnate[chiave];
         if (a) for (const pid of [...a.keys()]) if (!scena.posizioni.some((p) => p.id === pid && !p.fissa)) a.delete(pid);
       }
       await selezionaCliente(id);
