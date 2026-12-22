@@ -5,7 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const L = MK.loghi, C = MK.composizione, A = MK.archivio, R = MK.render;
 
-  // Tutto ciò che riguarda un logo: file letto, composizione e nome del brand. Con "Two brands" i loghi sono due.
+  // Tutto ciò che riguarda un logo: file letto, composizione e nome del brand. I loghi sono due con "Two brands"
+  // e quando nella foto è accesa anche l'altra zona (es. Behind goal ground negli Additional): lì il secondo è il suo.
   function nuovoLogo() {
     return {
       sorgente: null,        // file del logo letto
@@ -26,7 +27,7 @@
       tolleranza: 40,
       brand: '',
       brandAutomatico: false,
-      esporta: true,         // con due brand: il suo PNG di produzione va salvato
+      esporta: true,         // con due loghi: il suo PNG di produzione va salvato
       tinta: { sorgente: null, colore: null, canvas: null },  // logo ricolorato, memorizzato finché non cambia
       artwork: null,
       artworkHi: null,
@@ -41,7 +42,8 @@
     loghi: [nuovoLogo(), nuovoLogo()],
     attivo: 0,             // indice del logo che si sta modificando (schede Logo 1 / Logo 2)
     piuBrand: false,       // scelta "Two brands" (vale solo per le tipologie che lo prevedono)
-    attive: {},            // id scena -> Set(id posizioni), con un solo brand
+    altraZona: false,      // altra zona della foto accesa (vale solo se il template ne ha le posizioni)
+    attive: {},            // id scena -> Set(id posizioni), con un solo brand per zona
     assegnate: {},         // id scena -> Map(id posizione -> indice del logo), con due brand
     variante: {},          // id scena -> id della competizione scelta
     grafiche: {},          // id competizione -> canvas della grafica (scena corrente)
@@ -78,7 +80,7 @@
 
   function formato() { return C.formatoScena(stato.scena); }
 
-  // ---------- uno o due brand ----------
+  // ---------- uno o due loghi ----------
   function attivo() { return stato.loghi[stato.attivo]; }
 
   // Due brand: solo per le tipologie che lo prevedono (es. i tappeti) e con almeno due posizioni per il logo.
@@ -86,6 +88,35 @@
     return !!(stato.scena && formato().piuBrand && stato.scena.posizioni.filter((p) => !p.fissa).length >= 2);
   }
   function dueBrand() { return stato.piuBrand && dueBrandPossibile(); }
+
+  // Altra zona (es. Behind goal ground in una foto Additional): c'è se il template ha posizioni sue in questa foto.
+  function zonaPossibile() {
+    return !!(stato.scena && stato.scena.posizioni.some((p) => C.zonaDi(stato.scena, p)));
+  }
+  function dueAree() { return stato.altraZona && zonaPossibile(); }
+  function dueLoghi() { return dueBrand() || dueAree(); }
+
+  // Tipologia e formato di ogni logo. Il secondo segue l'altra zona anche quando è spenta:
+  // così il suo file è già riconosciuto con le misure giuste quando la si accende.
+  function tipoDi(l) {
+    return l === stato.loghi[1] && zonaPossibile() ? MK.TIPI[stato.scena.tipo].altraZona : stato.tipo;
+  }
+  function formatoDi(l) {
+    return l === stato.loghi[1] && zonaPossibile() ? MK.TIPI[tipoDi(l)] : formato();
+  }
+
+  // Zona accesa = zona che si vede: se nessuna sua posizione è spuntata, si spuntano tutte.
+  function spuntaZona() {
+    if (!dueAree()) return;
+    const attive = stato.attive[stato.scena.id];
+    const sue = stato.scena.posizioni.filter((p) => C.zonaDi(stato.scena, p));
+    if (!sue.some((p) => attive.has(p.id))) sue.forEach((p) => attive.add(p.id));
+  }
+
+  // Posizioni per il logo mostrate in elenco: quelle dell'altra zona solo se è accesa.
+  function posizioniElenco() {
+    return stato.scena.posizioni.filter((p) => !p.fissa && (dueAree() || !C.zonaDi(stato.scena, p)));
+  }
 
   // Con due brand: logo di ogni posizione (all'inizio alternati nell'ordine delle posizioni: 1, 2, 1…).
   function assegnazioni() {
@@ -96,45 +127,65 @@
 
   // Posizioni che ricevono un logo nel mockup.
   function posizioniScelte() {
-    return dueBrand() ? [...assegnazioni().keys()] : [...stato.attive[stato.scena.id]];
+    if (dueBrand()) return [...assegnazioni().keys()];
+    const attive = stato.attive[stato.scena.id];
+    return posizioniElenco().map((p) => p.id).filter((id) => attive.has(id));
   }
 
   // Logo che va in una posizione (null se nessuno).
   function logoDi(pos) {
+    if (dueAree()) return stato.loghi[C.zonaDi(stato.scena, pos) ? 1 : 0];
     if (!dueBrand()) return stato.loghi[0];
     const i = assegnazioni().get(pos.id);
     return i == null ? null : stato.loghi[i];
   }
 
-  // Indici dei loghi presenti nel mockup: con due brand, quelli assegnati ad almeno una posizione.
+  // Indici dei loghi presenti nel mockup: con due loghi, quelli che vanno in almeno una posizione.
   function loghiNelMockup() {
+    if (dueAree()) {
+      const scelte = posizioniScelte();
+      const conZona = stato.scena.posizioni.filter((p) => scelte.includes(p.id)).map((p) => (C.zonaDi(stato.scena, p) ? 1 : 0));
+      return [0, 1].filter((i) => conZona.includes(i));
+    }
     return dueBrand() ? [...new Set(assegnazioni().values())].sort((a, b) => a - b) : [0];
   }
 
   // Loghi da comporre: il primo, oppure tutti e due.
-  function loghiInUso() { return dueBrand() ? stato.loghi : [stato.loghi[0]]; }
+  function loghiInUso() { return dueLoghi() ? stato.loghi : [stato.loghi[0]]; }
 
   function campoBrand(i) { return $(i ? 'txt-brand-2' : 'txt-brand'); }
 
   // ---------- nomi dei file ----------
   function nomeBrand(i) {
+    const scritto = nomeScritto(i);
+    // l'altra zona senza nome proprio usa quello del primo logo
+    return scritto || (i && dueAree() ? nomeScritto(0) : '');
+  }
+  function nomeScritto(i) {
     return stato.loghi[i].brand.trim().replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ');
   }
   // Nome del brand nei file (segnaposto finché non è scritto).
   function nomeNeiFile(i) {
     return nomeBrand(i) || (dueBrand() ? 'Brand' + (i + 1) : 'Brand');
   }
-  function etichettaLogo(i) { return nomeBrand(i) || 'Logo ' + (i + 1); }
-  // PNG di produzione: uno per brand (Brand_<sigla>.png).
+  // Con due aree la scheda porta il nome dell'area, con due brand quello del brand.
+  function etichettaLogo(i) { return dueAree() ? MK.TIPI[tipoDi(stato.loghi[i])].nome : nomeBrand(i) || 'Logo ' + (i + 1); }
+  // PNG di produzione: uno per logo (Brand_<sigla>.png).
   function nomeBase(i) {
-    return nomeNeiFile(i) + '_' + formato().sigla;
+    return nomeNeiFile(i) + '_' + formatoDi(stato.loghi[i]).sigla;
   }
   // Il mockup cambia con la competizione, il PNG di produzione no: la competizione va solo nel nome del JPG.
-  // Con due brand il JPG porta i nomi di quelli presenti nel mockup (es. Adidas_Nike_MATS_Domestic.jpg).
+  // Con due brand il JPG porta i nomi di quelli presenti nel mockup (es. Adidas_Nike_MATS_Domestic.jpg);
+  // con due aree nomina le aree presenti, e il brand una volta sola se è lo stesso
+  // (es. Nike_Additional_Retroporta_ground.jpg, Nike_Additional_Adidas_Retroporta_ground.jpg).
   function nomeJpg() {
     const v = varianteScelta();
     const indici = loghiNelMockup().length ? loghiNelMockup() : [0];
-    return indici.map((i) => nomeNeiFile(i)).join('_') + '_' + formato().sigla +
+    const stesso = nomeNeiFile(0).toLowerCase() === nomeNeiFile(1).toLowerCase();
+    const inizio = dueAree()
+      ? indici.map((i, k) => (k && stesso ? formatoDi(stato.loghi[i]).sigla : nomeBase(i))).join('_')
+      : indici.map((i) => nomeNeiFile(i)).join('_') + '_' + formato().sigla;
+    return inizio +
       (v ? '_' + v.nome.trim().replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_') : '');
   }
 
@@ -255,6 +306,7 @@
     stato.scena = scena;
     $('sel-scena').value = id;
     if (!stato.attive[scena.id]) stato.attive[scena.id] = new Set(scena.posizioni.filter((p) => !p.fissa).map((p) => p.id));
+    spuntaZona();
     const varianti = scena.varianti || [];
     if (varianti.length && !varianti.some((v) => v.id === stato.variante[scena.id])) stato.variante[scena.id] = varianti[0].id;
     aggiornaBrand();
@@ -275,24 +327,34 @@
     richiediRender();
   }
 
-  // Scelta "One brand / Two brands", schede dei loghi e testi che dipendono dal logo attivo.
+  // Scelta "One brand / Two brands" o dell'altra zona, schede dei loghi e testi che dipendono dal logo attivo.
   function aggiornaBrand() {
-    const due = dueBrand();
+    const due = dueLoghi(), aree = dueAree(), zona = zonaPossibile();
     if (!due) stato.attivo = 0;
-    $('blocco-brand').hidden = !dueBrandPossibile();
-    segna('#sel-brand', 'brand', due ? 'due' : 'uno');
+    $('blocco-brand').hidden = !dueBrandPossibile() && !zona;
+    $('sel-brand').hidden = zona;
+    $('sel-area').hidden = !zona;
+    segna('#sel-brand', 'brand', dueBrand() ? 'due' : 'uno');
+    segna('#sel-area', 'area', aree ? 'accesa' : 'spenta');
+    if (zona) {
+      document.querySelector('#sel-area [data-area="spenta"] b').textContent = formato().nome + ' only';
+      document.querySelector('#sel-area [data-area="accesa"] b').textContent = '+ ' + formatoDi(stato.loghi[1]).nome;
+    }
     $('sel-logo').hidden = !due;
     segna('#sel-logo', 'logo', String(stato.attivo));
     document.querySelectorAll('#sel-logo button').forEach((b) => {
       const i = Number(b.dataset.logo), l = stato.loghi[i];
+      b.querySelector('b').textContent = aree ? etichettaLogo(i) : 'Logo ' + (i + 1);
       b.querySelector('small').textContent = l.sorgente ? nomeBrand(i) || l.sorgente.nome : 'No file yet';
     });
     $('comp-logo').textContent = due ? '· ' + etichettaLogo(stato.attivo) : '';
-    $('etichetta-brand').textContent = due ? 'Logo 1 brand name' : 'Brand name';
+    $('etichetta-brand').textContent = due ? (aree ? etichettaLogo(0) : 'Logo 1') + ' brand name' : 'Brand name';
+    $('etichetta-brand-2').textContent = (aree ? etichettaLogo(1) : 'Logo 2') + ' brand name';
+    $('txt-brand-2').placeholder = aree ? 'Same as ' + etichettaLogo(0) : 'e.g. Adidas';
     $('campo-brand-2').hidden = !due;
   }
 
-  // Dopo il cambio fra uno e due brand o del logo da modificare.
+  // Dopo il cambio fra uno e due loghi o del logo da modificare.
   function cambioLogo() {
     $('errore-logo').hidden = true;
     aggiornaBrand();
@@ -321,8 +383,10 @@
   function riempiPosizioni() {
     const lista = $('lista-posizioni');
     lista.innerHTML = '';
-    const scegliere = stato.scena.posizioni.filter((p) => !p.fissa);
+    const scegliere = posizioniElenco();
     const due = dueBrand();
+    // con una sola posizione l'elenco non serve, a meno che sia stata tolta quando ce n'erano altre
+    const inutile = scegliere.length < 2 && scegliere.every((p) => stato.attive[stato.scena.id].has(p.id));
     for (const pos of scegliere) {
       const el = due ? rigaAssegna(pos) : rigaPosizione(pos);
       el.addEventListener('mouseenter', () => { stato.evidenzia = pos.id; disegnaSovrapposto(); });
@@ -333,8 +397,8 @@
     const conVarianti = !!(stato.scena.varianti && stato.scena.varianti.length);
     $('etichetta-posizioni').textContent = due ? 'Logo on each position' : 'Logo positions';
     $('etichetta-posizioni').hidden = !conVarianti && !due;
-    $('campo-posizioni').hidden = scegliere.length < 2;
-    $('passo-posizioni').hidden = scegliere.length < 2 && !conVarianti;
+    $('campo-posizioni').hidden = inutile;
+    $('passo-posizioni').hidden = inutile && !conVarianti;
   }
 
   // Un solo brand: la spunta decide se la posizione riceve il logo.
@@ -483,7 +547,7 @@
     if (nuovo) {
       valutaComposto(l);
       if (!l.coloreScelto) l.p.sfondo = an.luminanza > 190 ? '#000000' : '#ffffff';
-      l.p.dimensione = MK.TIPI[stato.tipo].dimensione;
+      l.p.dimensione = MK.TIPI[tipoDi(l)].dimensione;
       l.p.offX = l.p.offY = 0;
       l.p.coloreLogo = null;
     }
@@ -513,7 +577,7 @@
   function valutaComposto(l) {
     const s = l.sorgente;
     if (!s || !stato.scena) return;
-    const f = formato();
+    const f = formatoDi(l);
     const grezzo = s.canvas;
     const esatto = grezzo.width === f.w && grezzo.height === f.h;
     let fonte = null;
@@ -550,7 +614,7 @@
       }
       sel.value = s.pagina;
     }
-    const f = formato();
+    const f = formatoDi(l);
     const forma = f.forma === 'cerchio' ? f.w + ' px circle' : f.w + '×' + f.h + ' rectangle';
     const box = $('rilevato');
     if (l.rilevato) {
@@ -733,7 +797,7 @@
   }
 
   function calcolaArtwork(l, bozza) {
-    const f = formato();
+    const f = formatoDi(l);
     if (!l.sorgente) { l.artwork = l.artworkHi = null; return; }
     if (l.composto) {
       const fonte = l.fonteComposto || l.sorgente.canvas;
@@ -747,9 +811,9 @@
     }
   }
 
-  // Mockup con i loghi nelle posizioni scelte: con due brand ogni posizione riceve l'artwork del suo logo.
+  // Mockup con i loghi nelle posizioni scelte: con due loghi ogni posizione riceve l'artwork del suo.
   function mockupCompleto(campioni) {
-    const artwork = dueBrand() ? (pos) => { const l = logoDi(pos); return l && l.artworkHi; } : stato.loghi[0].artworkHi;
+    const artwork = dueLoghi() ? (pos) => { const l = logoDi(pos); return l && l.artworkHi; } : stato.loghi[0].artworkHi;
     return C.mockup(stato.immagine, stato.scena, artwork, posizioniScelte(), opzioniMockup(campioni));
   }
 
@@ -765,11 +829,11 @@
     disegnaSovrapposto();
   }
 
-  // PNG di produzione del logo attivo (con due brand, il suo nome sopra le misure).
+  // PNG di produzione del logo attivo (con due loghi, il suo nome sopra le misure).
   function disegnaArtwork() {
     const cv = $('cv-artwork');
-    const f = formato();
     const l = attivo();
+    const f = formatoDi(l);
     const a = l.artwork;
     cv.width = f.w; cv.height = f.h;
     const ctx = cv.getContext('2d');
@@ -777,7 +841,7 @@
     if (a) ctx.drawImage(a, 0, 0, f.w, f.h);
     cv.style.opacity = a ? '1' : '.35';
     const info = f.w + ' × ' + f.h + ' px' + (f.forma === 'cerchio' ? '<br>circle, transparent outside' : '');
-    $('misura-png').innerHTML = (dueBrand() ? esc(etichettaLogo(stato.attivo)) + '<br>' : '') + info + (l.passthrough && l.composto ? '<br>original client file' : '');
+    $('misura-png').innerHTML = (dueLoghi() ? esc(etichettaLogo(stato.attivo)) + '<br>' : '') + info + (l.passthrough && l.composto ? '<br>original client file' : '');
   }
 
   function preparaTela() {
@@ -852,18 +916,19 @@
   }
 
   // ---------- uscite e salvataggio ----------
-  // Con due brand c'è un PNG di produzione per logo, ognuno con la sua spunta per salvarlo o no.
+  // Con due loghi c'è un PNG di produzione per logo, ognuno con la sua spunta per salvarlo o no.
   function aggiornaUscite() {
     if (!stato.scena) return;
     const f = formato();
     const w = stato.immagine ? stato.immagine.naturalWidth : 0, h = stato.immagine ? stato.immagine.naturalHeight : 0;
-    const due = dueBrand();
+    const due = dueLoghi();
     let righe = '';
     if (due) {
       stato.loghi.forEach((l, i) => {
         const si = !!l.sorgente && l.esporta;
+        const fl = formatoDi(l);
         righe += '<li' + (si ? '' : ' class="spento"') + '><label><input type="checkbox" data-logo="' + i + '"' + (si ? ' checked' : '') + (l.sorgente ? '' : ' disabled') + '>' +
-          '<code>' + esc(nomeBase(i)) + '.png</code></label><span>' + (l.sorgente ? 'production ' + f.w + '×' + f.h : 'logo ' + (i + 1) + ' not loaded') + '</span></li>';
+          '<code>' + esc(nomeBase(i)) + '.png</code></label><span>' + (l.sorgente ? 'production ' + fl.w + '×' + fl.h : dueAree() ? 'logo not loaded' : 'logo ' + (i + 1) + ' not loaded') + '</span></li>';
       });
     } else {
       righe += '<li><code>' + esc(nomeBase(0)) + '.png</code><span>production ' + f.w + '×' + f.h + '</span></li>';
@@ -905,10 +970,10 @@
 
   // Che cosa si può salvare: { png: indici dei loghi dei PNG di produzione } oppure { errore, campo da evidenziare }.
   function controllaSalvataggio(conPng, conJpg) {
-    if (!dueBrand()) {
+    if (!dueLoghi()) {
       if (!stato.loghi[0].sorgente) return { errore: 'Load a logo first.' };
       if (!nomeBrand(0)) return { errore: 'Enter the brand name: it is used to name the files.', campo: campoBrand(0) };
-      if (conJpg && !stato.attive[stato.scena.id].size) return { errore: 'Select at least one position for the mockup.' };
+      if (conJpg && !posizioniScelte().length) return { errore: 'Select at least one position for the mockup.' };
       return { png: conPng ? [0] : [] };
     }
     if (!stato.loghi.some((l) => l.sorgente)) return { errore: 'Load a logo first.' };
@@ -916,11 +981,12 @@
     const png = conPng ? [0, 1].filter((i) => stato.loghi[i].sorgente && stato.loghi[i].esporta) : [];
     if (conPng && !conJpg && !png.length) return { errore: 'Tick at least one production file to save.' };
     const nelMockup = conJpg ? loghiNelMockup() : [];
-    if (conJpg && !nelMockup.length) return { errore: 'Choose a logo for at least one position.' };
+    if (conJpg && !nelMockup.length) return { errore: dueAree() ? 'Select at least one position for the mockup.' : 'Choose a logo for at least one position.' };
     const senzaFile = nelMockup.find((i) => !stato.loghi[i].sorgente);
+    if (senzaFile != null && dueAree()) return { errore: 'The ' + etichettaLogo(senzaFile) + ' has no logo yet: load it, or ' + (senzaFile ? 'turn that area off.' : 'untick its positions.') };
     if (senzaFile != null) return { errore: 'Logo ' + (senzaFile + 1) + ' has no file yet: load it, or set its positions to None.' };
     const senzaNome = [0, 1].find((i) => (png.includes(i) || nelMockup.includes(i)) && !nomeBrand(i));
-    if (senzaNome != null) return { errore: 'Enter the brand name of logo ' + (senzaNome + 1) + ': it is used to name the files.', campo: campoBrand(senzaNome) };
+    if (senzaNome != null) return { errore: 'Enter the brand name of ' + (dueAree() ? 'the ' + etichettaLogo(senzaNome) : 'logo ' + (senzaNome + 1)) + ': it is used to name the files.', campo: campoBrand(senzaNome) };
     if (png.length === 2 && nomeBase(0).toLowerCase() === nomeBase(1).toLowerCase()) {
       return { errore: 'The two brands have the same name: their production files would overwrite each other.' };
     }
@@ -982,6 +1048,14 @@
       stato.piuBrand = b.dataset.brand === 'due';
       // passando a due brand si apre subito il secondo logo, se il primo è già caricato
       stato.attivo = stato.piuBrand && stato.loghi[0].sorgente && !stato.loghi[1].sorgente ? 1 : 0;
+      cambioLogo();
+    });
+    $('sel-area').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-area]');
+      if (!b || (b.dataset.area === 'accesa') === stato.altraZona) return;
+      stato.altraZona = b.dataset.area === 'accesa';
+      spuntaZona();
+      stato.attivo = stato.altraZona && stato.loghi[0].sorgente && !stato.loghi[1].sorgente ? 1 : 0;
       cambioLogo();
     });
     $('sel-logo').addEventListener('click', (e) => {
@@ -1059,7 +1133,7 @@
     $('rng-x').addEventListener('input', (e) => { attivo().p.offX = e.target.value / 100; aggiornaControlli(); richiediRender(); });
     $('rng-y').addEventListener('input', (e) => { attivo().p.offY = e.target.value / 100; aggiornaControlli(); richiediRender(); });
     $('btn-ricentra').addEventListener('click', () => {
-      Object.assign(attivo().p, { offX: 0, offY: 0, dimensione: MK.TIPI[stato.tipo].dimensione });
+      Object.assign(attivo().p, { offX: 0, offY: 0, dimensione: MK.TIPI[tipoDi(attivo())].dimensione });
       aggiornaControlli();
       richiediRender();
     });
