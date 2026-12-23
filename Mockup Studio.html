@@ -74,10 +74,10 @@
             </div>
           </div>
           <label class="drop" id="drop">
-            <input type="file" id="file-logo" accept=".ai,.pdf,.eps,.epsf,.svg,.png,.jpg,.jpeg,.webp,image/*,application/pdf">
+            <input type="file" id="file-logo" accept=".ai,.pdf,.eps,.epsf,.psd,.psb,.svg,.png,.jpg,.jpeg,.webp,image/*,application/pdf">
             <svg class="drop-icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="drop-testo"><b>Drop the logo here</b><br>or click to choose it</span>
-            <span class="drop-formati">.ai · .pdf · .eps · .svg · .png · .jpg</span>
+            <span class="drop-formati">.ai · .pdf · .eps · .psd · .svg · .png · .jpg</span>
           </label>
           <div class="file" id="file-info" hidden>
             <div class="file-riga">
@@ -89,6 +89,11 @@
             <div class="file-meta" id="file-meta"></div>
             <div class="file-miniatura sfondo-scacchi"><img id="file-miniatura" alt="Preview of the original file"></div>
             <label class="campo" id="campo-pagina" hidden><span>Artboard</span><select id="sel-pagina"></select></label>
+            <div class="campo" id="campo-livelli" role="group" aria-labelledby="titolo-livelli" hidden>
+              <span class="livelli-testa"><span id="titolo-livelli">Layers</span><button type="button" class="link" id="btn-livelli" title="Back to the layers as saved in the file">Reset layers</button></span>
+              <div class="livelli" id="lista-livelli"></div>
+              <p class="nota" id="nota-livelli" hidden></p>
+            </div>
             <div class="rilevato" id="rilevato"></div>
             <label class="spunta"><input type="checkbox" id="chk-composto"><span>Use the file as it is <small>(already composed)</small></span></label>
           </div>
@@ -333,6 +338,7 @@
   <script src="app/geometria.js"></script>
   <script src="app/rendering.js"></script>
   <script src="app/loghi.js"></script>
+  <script src="app/psd.js"></script>
   <script src="app/composizione.js"></script>
   <script src="app/cifratura.js"></script>
   <script src="app/template.js"></script>

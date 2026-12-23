@@ -252,6 +252,17 @@ input[type="range"] { width: 100%; accent-color: var(--accento); margin: 2px 0; 
 #nota-sfondo { margin: -4px 0 12px; }
 #nota-tipi { margin: -4px 0 12px; }
 #nota-sfondo:empty { display: none; }
+/* livelli dei PSD */
+.livelli-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.livelli {
+  max-height: 190px; overflow: auto; padding: 6px 8px; border: 1px solid var(--linea); border-radius: var(--raggio-comandi);
+  scrollbar-width: thin; scrollbar-color: var(--linea-forte) transparent;
+}
+.livelli .spunta { margin: 0; padding: 4px 0; }
+.livelli .spunta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.livelli .gruppo-livelli { font-weight: 700; }
+.livelli .spento { opacity: .5; }
+
 .rilevato { font-size: var(--t-12); line-height: 1.4; padding: 8px 10px; border-radius: var(--raggio-comandi); margin-bottom: 8px; }
 .rilevato:empty { display: none; }
 .rilevato.si { background: var(--ok-tenue); color: var(--ok); }

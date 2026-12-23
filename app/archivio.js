@@ -93,7 +93,12 @@
   // un altro spazio di lavoro, li mostrano con colori diversi da quelli visti nella piattaforma.
   async function canvasInBlob(canvas, tipo, qualita) {
     const b = await blobGrezzo(canvas, tipo, qualita);
-    return tipo === 'image/png' ? pngConProfilo(b) : b;
+    return tipo === 'image/png' ? pngConProfilo(b, await profiloDelBrowser(), 'sRGB') : b;
+  }
+
+  // PNG che dichiara un altro profilo colore: chi lo legge converte i colori (serve per i PSD non sRGB).
+  async function canvasConProfilo(canvas, icc) {
+    return pngConProfilo(await blobGrezzo(canvas, 'image/png'), icc, 'icc');
   }
 
   // Profilo sRGB del browser, preso dal JPG che il browser stesso produce (segmento APP2 ICC_PROFILE).
@@ -133,20 +138,20 @@
   }
 
   // Inserisce il chunk iCCP (profilo compresso) subito dopo IHDR; se qualcosa non va, il PNG resta com'era.
-  async function pngConProfilo(blob) {
+  async function pngConProfilo(blob, icc, nome) {
     try {
-      const icc = await profiloDelBrowser();
       if (!icc || typeof CompressionStream !== 'function') return blob;
       const png = new Uint8Array(await blob.arrayBuffer());
       const testo = (da, a) => String.fromCharCode(...png.subarray(da, a));
       if (testo(12, 16) !== 'IHDR') return blob;
       const fineIhdr = 20 + new DataView(png.buffer).getUint32(8);
       const compresso = new Uint8Array(await new Response(new Blob([icc]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-      const chunk = new Uint8Array(12 + 6 + compresso.length);   // lunghezza, "iCCP", "sRGB\0", metodo 0, dati, CRC
+      const testa = new TextEncoder().encode('iCCP' + nome + '\0\0');   // tipo, nome\0, metodo di compressione 0
+      const chunk = new Uint8Array(4 + testa.length + compresso.length + 4);   // lunghezza, testa, dati, CRC
       const dv = new DataView(chunk.buffer);
-      dv.setUint32(0, 6 + compresso.length);
-      chunk.set([0x69, 0x43, 0x43, 0x50, 0x73, 0x52, 0x47, 0x42, 0, 0], 4);
-      chunk.set(compresso, 14);
+      dv.setUint32(0, testa.length - 4 + compresso.length);
+      chunk.set(testa, 4);
+      chunk.set(compresso, 4 + testa.length);
       dv.setUint32(chunk.length - 4, crc32(chunk.subarray(4, chunk.length - 4)));
       return new Blob([png.subarray(0, fineIhdr), chunk, png.subarray(fineIhdr)], { type: 'image/png' });
     } catch (e) {
@@ -154,5 +159,5 @@
     }
   }
 
-  MK.archivio = { supportato, Cartella, scarica, scaricaTutti, canvasInBlob, leggi, scrivi };
+  MK.archivio = { supportato, Cartella, scarica, scaricaTutti, canvasInBlob, canvasConProfilo, leggi, scrivi };
 })(window.MK = window.MK || {});

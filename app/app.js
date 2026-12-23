@@ -618,9 +618,10 @@
     const s = l.sorgente;
     $('drop').hidden = !!s;
     $('file-info').hidden = !s;
+    aggiornaLivelli();
     if (!s) { aggiornaControlli(); return; }
     $('file-nome').textContent = s.nome;
-    const tipoFile = s.vettoriale ? 'vector' : 'image';
+    const tipoFile = s.vettoriale ? 'vector' : s.psd ? 'Photoshop' : 'image';
     $('file-meta').textContent = s.vettoriale
       ? tipoFile + ' · converted to ' + l.rifilatoGrezzo.width + ' × ' + l.rifilatoGrezzo.height + ' px'
       : tipoFile + ' · ' + s.larghezza + ' × ' + s.altezza + ' px';
@@ -657,6 +658,92 @@
     }
     $('chk-composto').checked = l.composto;
     aggiornaControlli();
+  }
+
+  // ---------- livelli dei PSD ----------
+  let psdInElenco = null;   // l'elenco si ricostruisce solo quando cambia il file: così restano scorrimento e fuoco
+
+  function aggiornaLivelli() {
+    const s = attivo().sorgente;
+    const psd = s && s.psd;
+    // con un solo livello, già acceso, non c'è niente da scegliere
+    const serve = !!psd && (psd.livelli.length > 1 || (psd.livelli.length === 1 && !psd.iniziali.size));
+    $('campo-livelli').hidden = !serve;
+    if (psdInElenco !== psd) riempiLivelli(psd);
+    if (!serve) return;
+    const visibili = new Set();   // accesi e dentro gruppi accesi: i padri vengono prima nell'elenco
+    for (const v of psd.livelli) {
+      if (s.accesi.has(v.id) && (!v.padre || visibili.has(v.padre))) visibili.add(v.id);
+    }
+    document.querySelectorAll('#lista-livelli label').forEach((el, i) => {
+      const v = psd.livelli[i];
+      el.querySelector('input').checked = s.accesi.has(v.id);
+      el.classList.toggle('spento', !!v.padre && !visibili.has(v.padre));
+    });
+    $('btn-livelli').hidden = L.livelliDelFile(psd, s.accesi);
+    const nota = notaLivelli(s);
+    $('nota-livelli').textContent = nota;
+    $('nota-livelli').hidden = !nota;
+  }
+
+  function riempiLivelli(psd) {
+    psdInElenco = psd;
+    const box = $('lista-livelli');
+    box.innerHTML = '';
+    for (const v of (psd ? psd.livelli : [])) {
+      const el = document.createElement('label');
+      el.className = 'spunta' + (v.gruppo ? ' gruppo-livelli' : '');
+      el.style.paddingLeft = Math.min(v.profondita, 6) * 16 + 'px';
+      el.title = v.nome;
+      const casella = document.createElement('input');
+      casella.type = 'checkbox';
+      casella.dataset.livello = v.id;
+      const nome = document.createElement('span');
+      nome.textContent = v.nome;
+      el.append(casella, nome);
+      box.appendChild(el);
+    }
+  }
+
+  function notaLivelli(s) {
+    if (s.vuoto) return 'No layer is visible: turn one on to see the logo.';
+    const note = [];
+    if (!s.psd.finale && L.livelliDelFile(s.psd, s.accesi)) note.push('This file has no final image: the logo is rebuilt from its layers.');
+    if (s.infedeli.length) {
+      // i livelli di testo si chiamano come il testo: nomi anche molto lunghi
+      const corti = s.infedeli.map((n) => (n.length > 28 ? n.slice(0, 27).trim() + '…' : n));
+      const altri = corti.length - 3;
+      const nomi = altri > 0 ? corti.slice(0, 3).concat(altri + ' more') : corti;
+      note.push('Photoshop effects not reproduced on ' + elenca(nomi) + ': check the result.');
+    }
+    return note.join(' ');
+  }
+
+  // Con clic ravvicinati vale l'ultima scelta: un risultato superato si scarta.
+  async function cambiaLivelli(accesi) {
+    const l = attivo(), s = l.sorgente, prima = s.accesi;
+    s.accesi = accesi;
+    aggiornaLivelli();
+    caricamento(true);
+    try {
+      const nuova = await L.cambiaLivelli(s, accesi);
+      if (s.accesi !== accesi) return;                           // ce n'è già una più recente
+      if (l.sorgente !== s) return caricamento(false);           // logo tolto o cambiato nel frattempo
+      l.sorgente = nuova;
+      // il fondo e i colori si rivalutano, le regolazioni fatte a mano restano
+      const { dimensione, offX, offY, coloreLogo } = l.p;
+      elaboraLogo(l, true);
+      Object.assign(l.p, { dimensione, offX, offY, coloreLogo });
+      aggiornaInfoLogo();
+      richiediRender();
+      caricamento(false);
+    } catch (e) {
+      console.error(e);
+      if (s.accesi === accesi) s.accesi = prima;   // le spunte tornano a dire ciò che si vede
+      aggiornaLivelli();
+      avvisa(e.message, 'errore');
+      caricamento(false);
+    }
   }
 
   // Anteprima del file così com'è arrivato: utile per vedere lo sfondo e prelevarne il colore.
@@ -993,9 +1080,11 @@
   }
 
   // Che cosa si può salvare: { png: indici dei loghi dei PNG di produzione } oppure { errore, campo da evidenziare }.
+  const VUOTO = 'No layer of the Photoshop file is visible: turn one on';
   function controllaSalvataggio(conPng, conJpg) {
     if (!dueLoghi()) {
       if (!stato.loghi[0].sorgente) return { errore: 'Load a logo first.' };
+      if (stato.loghi[0].sorgente.vuoto) return { errore: VUOTO + '.' };
       if (!nomeBrand(0)) return { errore: 'Enter the brand name: it is used to name the files.', campo: campoBrand(0) };
       if (conJpg && !posizioniScelte().length) return { errore: 'Select at least one position for the mockup.' };
       return { png: conPng ? [0] : [] };
@@ -1009,6 +1098,8 @@
     const senzaFile = nelMockup.find((i) => !stato.loghi[i].sorgente);
     if (senzaFile != null && dueAree()) return { errore: 'The ' + etichettaLogo(senzaFile) + ' has no logo yet: load it, or ' + (senzaFile ? 'turn that area off.' : 'untick its positions.') };
     if (senzaFile != null) return { errore: 'Logo ' + (senzaFile + 1) + ' has no file yet: load it, or set its positions to None.' };
+    const vuoto = [0, 1].find((i) => (png.includes(i) || nelMockup.includes(i)) && stato.loghi[i].sorgente.vuoto);
+    if (vuoto != null) return { errore: VUOTO + ' (' + (dueAree() ? etichettaLogo(vuoto) : 'logo ' + (vuoto + 1)) + ').' };
     const senzaNome = [0, 1].find((i) => (png.includes(i) || nelMockup.includes(i)) && !nomeBrand(i));
     if (senzaNome != null) return { errore: 'Enter the brand name of ' + (dueAree() ? 'the ' + etichettaLogo(senzaNome) : 'logo ' + (senzaNome + 1)) + ': it is used to name the files.', campo: campoBrand(senzaNome) };
     if (png.length === 2 && nomeBase(0).toLowerCase() === nomeBase(1).toLowerCase()) {
@@ -1121,6 +1212,12 @@
         caricamento(false);
       }
     });
+    $('lista-livelli').addEventListener('change', (e) => {
+      const accesi = new Set(attivo().sorgente.accesi);
+      if (e.target.checked) accesi.add(e.target.dataset.livello); else accesi.delete(e.target.dataset.livello);
+      cambiaLivelli(accesi);
+    });
+    $('btn-livelli').addEventListener('click', () => cambiaLivelli(new Set(attivo().sorgente.psd.iniziali)));
     $('chk-composto').addEventListener('change', (e) => {
       attivo().composto = e.target.checked;
       aggiornaInfoLogo();

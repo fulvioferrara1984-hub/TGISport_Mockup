@@ -14,6 +14,7 @@ L'interfaccia è in inglese: in questa guida i nomi di sezioni e pulsanti sono s
 Consigliato **Google Chrome** (o Edge): permette di salvare direttamente in una cartella a scelta. Con Safari i file finiscono nella cartella Download.
 
 > I file `.ai` e `.pdf` vengono letti con una libreria (pdf.js) caricata da internet al momento: per quei formati serve la connessione.
+> Anche i file Photoshop (`.psd`, `.psb`): la libreria che li legge (circa 1 MB) si scarica solo al primo PSD.
 > Anche i file `.eps`: vengono convertiti in PDF nel browser con Ghostscript, scaricato solo al primo EPS (circa 15 MB, poi resta nella cache del browser). Il logo non viene mai inviato a nessun server.
 
 ## Tipologie di mockup
@@ -31,7 +32,7 @@ Per ogni cliente compaiono le tipologie per cui il template ha almeno un'immagin
 ## Creare un mockup (*Create mockup*)
 
 1. **Client and type**: scegli il cliente e la tipologia (vedi tabella sopra).
-2. **Logo**: trascina il file del cliente (`.ai`, `.pdf`, `.eps`, `.svg`, `.png`, `.jpg`) nel riquadro, oppure incollalo con ⌘V.
+2. **Logo**: trascina il file del cliente (`.ai`, `.pdf`, `.eps`, `.psd`, `.svg`, `.png`, `.jpg`) nel riquadro, oppure incollalo con ⌘V.
    - Se il file è **già composto** (PNG 500×500 con il cerchio e gli angoli trasparenti, oppure 900×100 pieno), viene riconosciuto e usato così com'è: il PNG di produzione è il file originale, identico.
    - Altrimenti il logo viene **composto** automaticamente: inscritto nel cerchio da 500 px (CC) o centrato nel rettangolo 900×100 (MATS).
    - Sotto il nome del file compare l'anteprima del file originale, su scacchiera: così si vede subito se ha uno sfondo.
@@ -44,6 +45,16 @@ Per ogni cliente compaiono le tipologie per cui il template ha almeno un'immagin
 5. **Save**: scrivi il nome del brand (*Brand name*) e premi *Save PNG + JPG*. Si ottengono:
    - `Brand_<tipologia>.png` (es. `Brand_CC.png`, `Brand_Retroporta_ground.png`) → file per la produzione
    - `Brand_<tipologia>.jpg` → mockup da inviare al cliente; se c'è una competizione il suo nome è aggiunto al JPG (es. `Brand_MATS_International.jpg`)
+
+### Loghi in PSD: accendere e spegnere i livelli (*Layers*)
+
+Un file Photoshop si carica come gli altri: il logo entra com'è nell'immagine finale salvata nel file. Se il file ha più livelli, sotto l'anteprima compare **Layers**, con livelli e gruppi nello stesso ordine di Photoshop:
+
+- **togli o metti le spunte** per togliere lo sfondo o passare a un'altra versione del logo (es. quella bianca, spesso nascosta). I livelli in grigio sono dentro un gruppo spento;
+- **Reset layers** rimette le spunte del file e torna all'immagine originale;
+- dimensione, posizione e colore scelti per il logo restano; il fondo del file viene ricontrollato a ogni cambio.
+
+Quando cambi le spunte il logo viene ricomposto dalla piattaforma, che non riproduce tutto quello che fa Photoshop: ombre, bagliori, tracce, sfumature sovrapposte e livelli di regolazione mancano. In quel caso un avviso dice quali livelli controllare. Se il risultato non va bene, serve un PNG esportato da Photoshop.
 
 In anteprima: *Detail* ingrandisce sulle posizioni, *Hold for original* (tenuto premuto) mostra la foto senza logo.
 
@@ -121,8 +132,9 @@ La cartella `export/`, le foto originali dei clienti e i file di sistema `.DS_St
 
 ## Limiti attuali
 
-- File `.ai` salvati **senza** "Crea file compatibile PDF" (*Create PDF Compatible File* in Illustrator in inglese) non sono leggibili: vanno risalvati con quell'opzione o esportati in PDF/SVG/PNG. PSD, TIFF e PostScript (`.ps`) vanno esportati in un altro formato.
+- File `.ai` salvati **senza** "Crea file compatibile PDF" (*Create PDF Compatible File* in Illustrator in inglese) non sono leggibili: vanno risalvati con quell'opzione o esportati in PDF/SVG/PNG. TIFF e PostScript (`.ps`) vanno esportati in un altro formato.
 - Negli EPS i colori CMYK e Pantone vengono convertiti in RGB con la gestione colore di Ghostscript; se il file contiene un fondo bianco o una cornice, restano come nel file: si tolgono da *Logo file background* → *Remove a colour only around the logo*.
+- Nei PSD in CMYK i colori vengono convertiti in RGB in modo approssimato (profilo SWOP, non quello del file): qualche tinta può differire un po' da Photoshop. I PSD in Lab, Duotone o Multichannel, o oltre 100 milioni di pixel, non si leggono. Il PSD vale per i loghi: foto dei template e grafiche delle competizioni restano JPG o PNG.
 - Se la foto di base contiene già dei loghi, le posizioni non selezionate mostrano quello che c'è nella foto.
 
 ## Librerie esterne
@@ -131,3 +143,4 @@ Caricate da internet solo quando servono, con controllo di integrità del file:
 
 - **pdf.js** 3.11.174 (Apache-2.0), da cdnjs, per `.ai` e `.pdf`.
 - **Ghostscript** 10.06 compilato in WebAssembly ([okathira/ghostpdl-wasm](https://github.com/okathira/ghostpdl-wasm) 1.1.0; sorgente originale [ArtifexSoftware/ghostpdl](https://github.com/ArtifexSoftware/ghostpdl)), licenza AGPL-3.0, da jsDelivr, per `.eps`.
+- **ag-psd** 34.2.8 ([Agamnentzar/ag-psd](https://github.com/Agamnentzar/ag-psd), MIT), da jsDelivr, per `.psd` e `.psb`.

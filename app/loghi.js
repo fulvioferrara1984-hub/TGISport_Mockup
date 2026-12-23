@@ -1,4 +1,4 @@
-/* Mockup Studio — caricamento e analisi dei loghi (.ai, .pdf, .eps, .svg, .png, .jpg, .webp). */
+/* Mockup Studio — caricamento e analisi dei loghi (.ai, .pdf, .eps, .psd, .svg, .png, .jpg, .webp). */
 (function (MK) {
   'use strict';
 
@@ -274,6 +274,12 @@
     }
   }
 
+  async function daPsd(bytes) {
+    const psd = await MK.psd.apri(bytes);
+    const { canvas, larghezza, altezza, infedeli, vuoto } = psd;
+    return { canvas, larghezza, altezza, infedeli, vuoto, psd, accesi: psd.iniziali };
+  }
+
   /**
    * Legge un file logo e lo restituisce come canvas (non rifilato) con i metadati utili.
    * opzioni.avviso(testo): facoltativa, per i messaggi informativi (es. primo EPS).
@@ -286,16 +292,18 @@
       r = await daPdf(file, bytes); vettoriale = true;
     } else if (ext === 'eps' || ext === 'epsf') {
       r = await daEps(file, bytes, opzioni); vettoriale = true;
+    } else if (ext === 'psd' || ext === 'psb' || file.type === 'image/vnd.adobe.photoshop') {
+      r = await daPsd(bytes);
     } else if (ext === 'svg' || file.type === 'image/svg+xml') {
       r = await daSvg(file); vettoriale = true;
     } else if (/^(png|jpe?g|webp|gif|bmp|avif)$/.test(ext) || /^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(file.type)) {
       r = await daRaster(file);
     } else if (ext === 'ps') {
       throw new Error('PostScript (.ps) files are not supported: export the logo as PDF, SVG or PNG.');
-    } else if (ext === 'psd' || ext === 'tif' || ext === 'tiff') {
+    } else if (ext === 'tif' || ext === 'tiff') {
       throw new Error('.' + ext + ' files are not supported: export the logo as PNG (with transparency) or PDF.');
     } else {
-      throw new Error('Unrecognised format (.' + (ext || '?') + '). Use .ai, .pdf, .eps, .svg, .png or .jpg.');
+      throw new Error('Unrecognised format (.' + (ext || '?') + '). Use .ai, .pdf, .eps, .psd, .svg, .png or .jpg.');
     }
     return {
       nome: file.name,
@@ -306,6 +314,10 @@
       pdf: r.pdf || null,
       pagine: r.pagine || 1,
       pagina: 1,
+      psd: r.psd || null,
+      accesi: r.accesi || null,   // PSD: Set degli id dei livelli accesi
+      infedeli: r.infedeli || [], // PSD: livelli accesi che non si riproducono del tutto
+      vuoto: !!r.vuoto,           // PSD: nessun livello visibile
       canvas: r.canvas,
       larghezza: r.larghezza,
       altezza: r.altezza,
@@ -315,6 +327,17 @@
   async function cambiaPagina(sorgente, n) {
     const r = await renderPaginaPdf(sorgente.pdf, n);
     return Object.assign({}, sorgente, { pagina: n, canvas: r.canvas, larghezza: r.larghezza, altezza: r.altezza });
+  }
+
+  // Livelli di un PSD accesi e spenti: con le spunte del file torna la sua immagine originale.
+  async function cambiaLivelli(sorgente, accesi) {
+    const { psd } = sorgente;
+    const { canvas, infedeli, vuoto } = livelliDelFile(psd, accesi) ? psd : await MK.psd.componi(psd, accesi);
+    return Object.assign({}, sorgente, { accesi, canvas, infedeli, vuoto });
+  }
+
+  function livelliDelFile(psd, accesi) {
+    return accesi.size === psd.iniziali.size && [...accesi].every((id) => psd.iniziali.has(id));
   }
 
   // ---------- analisi ----------
@@ -489,7 +512,7 @@
   }
 
   MK.loghi = {
-    carica, cambiaPagina, rifila, riquadroVisibile, rilevaComposto, analizzaColori, sfondoUniforme, coloreBordo, quasiBianco,
-    rimuoviSfondo, raggioVisibile, inHex, daHex, estensione, leggiComeDataURL, caricaImmagine,
+    carica, cambiaPagina, cambiaLivelli, livelliDelFile, rifila, riquadroVisibile, rilevaComposto, analizzaColori, sfondoUniforme, coloreBordo, quasiBianco,
+    rimuoviSfondo, raggioVisibile, inHex, daHex, estensione, leggiComeDataURL, caricaImmagine, caricaScript, LATO_MAX_RASTER,
   };
 })(window.MK = window.MK || {});
