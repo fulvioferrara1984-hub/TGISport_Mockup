@@ -1,87 +1,86 @@
-/* Mockup Studio — accesso con la password del team. */
+/* Mockup Studio — accesso con l'account della Piattaforma TGI Sport: la chiave dei dati cifrati la consegna la piattaforma (app/passaggio.js). */
 (function (MK) {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const CHIAVE_RICORDATA = 'chiave-team';
+  // Per il riquadro Encryption key dell'editor: con quale chiave si sono aperti i template ('attuale', 'precedente', 'a mano', null se non sono
+  // cifrati) e, se è arrivata dalla piattaforma, la chiave attuale con cui ricifrarli.
+  const ora = { quale: null, attuale: null };
 
-  // La chiave (non esportabile) può restare nel browser, così la password si scrive una volta sola.
-  async function chiaveRicordata(protezione) {
-    const r = await MK.archivio.leggi(CHIAVE_RICORDATA);
-    if (r && r.chiave && r.sale === protezione.sale && (await MK.cifra.chiaveValida(r.chiave, protezione))) return r.chiave;
-    return null;
+  // Un messaggio al posto di «Opening…». Riprovare è sempre un clic, mai automatico: niente giri infiniti fra pagina e piattaforma.
+  function blocca(messaggio, riprovabile) {
+    $('accesso-testo').hidden = true;
+    $('accesso-errore').textContent = messaggio;
+    $('accesso-errore').hidden = false;
+    $('accesso-riprova').hidden = !riprovabile;
+    $('accesso-riprova').addEventListener('click', () => location.reload());
+    return new Promise(() => {});
   }
 
-  async function ricorda(chiave, protezione, si) {
-    await MK.archivio.scrivi(CHIAVE_RICORDATA, si ? { chiave, sale: protezione.sale } : null);
-  }
-
-  function chiediPassword(protezione) {
+  // Copia aperta in locale: la piattaforma non la conosce, quindi la chiave si incolla a mano.
+  function chiediChiave(prova) {
     return new Promise((fatto) => {
-      const box = $('accesso'), form = $('accesso-form'), campo = $('accesso-password');
-      const errore = $('accesso-errore'), bottone = $('accesso-entra');
-      box.hidden = false;
-      box.classList.remove('in-attesa');
+      const form = $('accesso-form'), campo = $('accesso-chiave'), errore = $('accesso-errore'), bottone = $('accesso-entra');
+      $('accesso-testo').textContent = 'Paste the key to open this local copy.';
+      $('accesso-campo').hidden = false;
+      bottone.hidden = false;
       requestAnimationFrame(() => campo.focus());
       const invio = async (e) => {
         e.preventDefault();
-        if (!campo.value) return;
+        const segreto = TGIPassaggio.pulisci(campo.value);
+        if (!segreto) return;
         bottone.disabled = true;
         bottone.textContent = 'Checking…';
         errore.hidden = true;
-        try {
-          const chiave = await MK.cifra.derivaChiave(campo.value, protezione.sale, protezione.iterazioni);
-          if (!(await MK.cifra.chiaveValida(chiave, protezione))) {
-            errore.textContent = 'Wrong password.';
-            errore.hidden = false;
-            campo.select();
-            return;
-          }
-          await ricorda(chiave, protezione, $('accesso-ricorda').checked);
-          form.removeEventListener('submit', invio);
-          campo.value = '';
-          box.hidden = true;
-          fatto(chiave);
-        } catch (err) {
-          errore.textContent = 'Sign-in failed: ' + err.message;
+        const chiave = await prova(segreto).catch(() => null);
+        bottone.disabled = false;
+        bottone.textContent = 'Open';
+        if (!chiave) {
+          errore.textContent = 'Wrong key.';
           errore.hidden = false;
-        } finally {
-          bottone.disabled = false;
-          bottone.textContent = 'Sign in';
+          campo.select();
+          return;
         }
+        form.removeEventListener('submit', invio);
+        campo.value = '';
+        fatto(chiave);
       };
       form.addEventListener('submit', invio);
     });
   }
 
-  // Si risolve quando si può usare la piattaforma (subito se non è protetta o se il browser ricorda la password).
+  // Si risolve quando si può usare la piattaforma (subito se i template non sono cifrati).
   async function sblocca() {
-    const box = $('accesso');
     const protezione = MK.template.protezione();
-    if (!protezione) { box.hidden = true; return; }
-    $('btn-esci').hidden = false;
-    if (!MK.cifra.disponibile()) {
-      box.classList.remove('in-attesa');
-      $('accesso-form').innerHTML = '<p class="errore">This browser cannot open the protected templates. Please use an up-to-date version of Google Chrome.</p>';
-      return new Promise(() => {});
+    if (!protezione) { $('accesso').hidden = true; return; }
+    if (!MK.cifra.disponibile()) return blocca('This browser cannot open the protected templates. Please use an up-to-date version of Google Chrome.');
+    MK.archivio.scrivi('chiave-team', null); // la chiave che le versioni con la password ricordavano nel browser
+    const prova = async (segreto) => {
+      const chiave = await MK.cifra.derivaChiave(segreto, protezione.sale, protezione.iterazioni);
+      return (await MK.cifra.chiaveValida(chiave, protezione)) ? chiave : null;
+    };
+    const passaggio = TGIPassaggio.crea('mockup');
+    let chiave;
+    if (passaggio.aMano()) {
+      chiave = await chiediChiave(prova);
+      ora.quale = 'a mano';
+    } else {
+      let trovata;
+      try {
+        const chiavi = await passaggio.chiavi();
+        trovata = await TGIPassaggio.scegli(chiavi, prova);
+        ora.attuale = chiavi.attuale;
+      } catch (e) {
+        console.warn('Accesso dalla piattaforma non riuscito:', e);
+        return blocca('Could not sign in with TGI Platform.', true);
+      }
+      if (!trovata) return blocca('This key does not open Mockup Studio: ask an administrator.', true);
+      chiave = trovata.valore;
+      ora.quale = trovata.quale;
     }
-    let chiave = null;
-    try { chiave = await chiaveRicordata(protezione); } catch (e) { chiave = null; }
-    if (chiave) box.hidden = true;
-    else chiave = await chiediPassword(protezione);
+    $('accesso').hidden = true;
     await MK.template.impostaChiave(chiave);
   }
 
-  async function esci() {
-    await MK.archivio.scrivi(CHIAVE_RICORDATA, null);
-    location.reload();
-  }
-
-  // Dopo un cambio password il browser di chi l'ha cambiata la ricorda già.
-  async function aggiornaChiaveRicordata(chiave, protezione) {
-    const r = await MK.archivio.leggi(CHIAVE_RICORDATA);
-    if (r) await ricorda(chiave, protezione, true);
-  }
-
-  MK.accesso = { sblocca, esci, aggiornaChiaveRicordata };
+  MK.accesso = { sblocca, stato: () => Object.assign({}, ora), segnaRicifrati: () => { ora.quale = 'attuale'; } };
 })(window.MK = window.MK || {});

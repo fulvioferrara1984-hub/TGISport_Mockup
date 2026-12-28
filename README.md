@@ -8,8 +8,8 @@ L'interfaccia è in inglese: in questa guida i nomi di sezioni e pulsanti sono s
 
 ## Come si apre
 
-- **Online**: apri il link del sito del team e inserisci la **password del team** (chiedila al referente del progetto). Con *Remember on this computer* la si scrive una volta sola; *Sign out*, in fondo alla colonna a sinistra, la dimentica. Accanto c'è *Light mode* / *Dark mode* per passare dal tema scuro al chiaro: la scelta resta salvata nel browser.
-- **Dal computer**: doppio clic su **`Mockup Studio.html`** nella cartella del progetto (serve la stessa password).
+- **Online**: apri *Mockup Studio* da **TGI Platform → Tools**, oppure il link del sito: si entra con il proprio **account della piattaforma**, senza altre password. In fondo alla colonna a sinistra ci sono *TGI Platform*, per tornare alla piattaforma, e *Light mode* / *Dark mode* per passare dal tema scuro al chiaro: la scelta resta salvata nel browser.
+- **Dal computer**: doppio clic su **`Mockup Studio.html`** nella cartella del progetto. La piattaforma non conosce la copia sul computer, quindi la pagina chiede la **chiave**: un Admin la copia da *TGI Platform → Settings → Tools*.
 
 Consigliato **Google Chrome** (o Edge): permette di salvare direttamente in una cartella a scelta. Con Safari i file finiscono nella cartella Download.
 
@@ -96,7 +96,7 @@ Nella scheda **Templates**:
 4. **Dai un nome chiaro alle posizioni** (es. *Outer Left*): è quello che si vede in *Create mockup*.
 5. **Bleed (px)**: lascia 0 con foto pulite; metti 0,6–0,7 se nella foto c'è già un vecchio logo da coprire.
 6. **Controlla** con *Show test artwork*: il motivo deve coprire esattamente la zona e la scritta *TOP* deve stare dalla parte lontana del campo.
-7. *Save to the templates folder* e scegli la cartella `templates` del progetto (solo la prima volta). I file vengono salvati **già cifrati** con la password del team. Con Safari: *Download the files* e sposta i due file nella cartella `templates`, sostituendo `elenco.js`.
+7. *Save to the templates folder* e scegli la cartella `templates` del progetto (solo la prima volta). I file vengono salvati **già cifrati**. Con Safari: *Download the files* e sposta i due file nella cartella `templates`, sostituendo `elenco.js`.
 8. Prova il nuovo cliente in *Create mockup* con un logo di `loghi-di-prova`.
 9. **Pubblica** per i colleghi: in GitHub Desktop scrivi una descrizione generica (es. "Aggiornamento template": il repository è pubblico), *Commit to main*, poi *Push origin*. Il sito si aggiorna da solo in un paio di minuti.
 
@@ -112,11 +112,16 @@ Nella scheda **Templates**:
 
 Strumenti utili nell'editor: rotella per lo zoom; trascina **dentro** una posizione per spostarla tutta, **su un punto** per spostare solo quello; trascina lo sfondo (o tieni premuta la barra spaziatrice e trascina) per spostare la vista; frecce per muovere il punto selezionato, oppure tutta la posizione se non è selezionato un punto (⇧ = 10 px, ⌥ = 0,1 px); lente d'ingrandimento durante lo spostamento dei punti.
 
-## Password del team
+## Chiave dei template
 
-- I template (foto dei clienti, posizioni e nomi) sono **cifrati** con la password del team (AES-256, chiave derivata con PBKDF2): senza password nel repository pubblico si vedono solo dati illeggibili. Il codice della piattaforma invece è visibile a tutti, come in ogni repository pubblico.
-- **Cambiarla** (per esempio quando qualcuno lascia il team): scheda *Templates* → *Team password* → scrivi due volte la nuova password → *Change password* → scegli la cartella `templates`. Tutti i template vengono ricifrati: poi pubblicali su GitHub e comunica la nuova password ai colleghi.
-- Non caricare mai su GitHub template non cifrati né file con la password.
+- I template (foto dei clienti, posizioni e nomi) sono **cifrati** (AES-256, chiave derivata con PBKDF2): nel repository pubblico si vedono solo dati illeggibili. Il codice della piattaforma invece è visibile a tutti, come in ogni repository pubblico.
+- La chiave sta nella **Piattaforma TGI Sport**, che la consegna alla pagina solo a chi ha un account attivo con il ruolo giusto. La pagina non la conserva: a ogni apertura la chiede di nuovo.
+- **Cambiarla** (per esempio quando qualcuno lascia il team):
+  1. *TGI Platform → Settings → Tools* → *New key* su Mockup Studio (solo Admin). I template si aprono ancora, con la chiave precedente;
+  2. apri Mockup Studio dalla piattaforma, scheda *Templates* → *Encryption key* → *Re-encrypt with the new key* → scegli la cartella `templates`;
+  3. pubblica i template su GitHub e controlla che il sito si apra e che *Encryption key* dica *Templates use the current key*;
+  4. in *Settings → Tools* togli la chiave precedente.
+- Non caricare mai su GitHub template non cifrati né file con la chiave.
 
 ## Cartelle
 

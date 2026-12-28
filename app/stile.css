@@ -157,9 +157,10 @@ main, .vista { display: contents; }
   background: none; color: var(--link); font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 .bottone-lato:hover { background: var(--accento-tenue); }
+a.bottone-lato { text-decoration: none; }
 .bottone-lato .tratto { width: 18px; height: 18px; }
 
-/* ---------- accesso con password ---------- */
+/* ---------- accesso con l'account della piattaforma ---------- */
 .accesso {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px;
   background: var(--alone), var(--sfondo);
@@ -168,7 +169,6 @@ main, .vista { display: contents; }
   width: 100%; max-width: 400px; padding: 32px 30px 20px; border: 1px solid var(--linea); border-radius: var(--raggio); background: var(--pannello);
   box-shadow: var(--ombra-finestra); position: relative; overflow: hidden;
 }
-.accesso.in-attesa .accesso-scheda { visibility: hidden; }
 .accesso-scheda::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--marchio-gradiente); }
 .accesso-logo { display: block; height: 40px; width: auto; margin: 0 auto 20px; }
 .accesso-scheda h1 { margin: 0 0 6px; font-size: var(--t-20); font-weight: 700; line-height: 1.25; text-align: center; }

@@ -1,4 +1,4 @@
-/* Mockup Studio — cifratura dei template con la password del team (AES-GCM 256, chiave PBKDF2-SHA256). */
+/* Mockup Studio — cifratura dei template con la chiave consegnata dalla piattaforma (AES-GCM 256, derivata con PBKDF2-SHA256). */
 (function (MK) {
   'use strict';
 
@@ -56,7 +56,7 @@
   const cifraTesto = async (chiave, testo) => cifra(chiave, enc.encode(testo));
   const decifraTesto = async (chiave, pacchetto) => dec.decode(await decifra(chiave, pacchetto));
 
-  // Nuova password: sale casuale + controllo cifrato (serve a riconoscere la password giusta).
+  // Nuova chiave: sale casuale + controllo cifrato (serve a riconoscere la chiave giusta).
   async function nuovaProtezione(password) {
     const sale = aBase64(casuali(16));
     const chiave = await derivaChiave(password, sale, ITERAZIONI);

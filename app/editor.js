@@ -128,7 +128,7 @@
     }
     aggiornaPunto();
     aggiornaNotaSalva();
-    aggiornaNotaPassword();
+    aggiornaNotaChiave();
     $('ed-messaggio').hidden = !!ed.immagine;
     $('ed-messaggio').textContent = !t ? 'Choose a template or create a new one.' : 'Add a base image (JPG or PNG) to get started.';
   }
@@ -392,7 +392,7 @@
     const nota = $('ed-nota-salva');
     if (!ed.template) { nota.textContent = ''; return; }
     const stato = ed.modificato ? '<b>Unsaved changes.</b> ' : '';
-    const cifrati = T.protezione() ? ', encrypted with the team password' : '';
+    const cifrati = T.protezione() ? ', encrypted' : '';
     nota.innerHTML = stato + (A.supportato
       ? 'Choose the Mockup Studio <code>templates</code> folder: <code>' + esc(nomeFile()) + '</code> and <code>elenco.js</code> will be written there' + cifrati + '.'
       : '<code>' + esc(nomeFile()) + '</code> and <code>elenco.js</code> will be downloaded' + cifrati + ': move them into the <code>templates</code> folder (replacing the old list).');
@@ -955,22 +955,23 @@
     }
   }
 
-  // ---------- password del team ----------
-  function aggiornaNotaPassword() {
-    const protetta = !!T.protezione();
-    $('ed-nota-password').innerHTML = protetta
-      ? 'Templates are encrypted: without the password nobody can see the client photos. Changing it re-encrypts all of them; then publish them on GitHub and give the new password to your colleagues.'
-      : 'No password: templates are not encrypted. Set one before publishing the platform on a public site.';
-    $('ed-cambia-password').textContent = protetta ? 'Change password' : 'Set password';
+  // ---------- chiave dei template ----------
+  const NOTE_CHIAVE = {
+    attuale: 'Templates use the current key.',
+    precedente: 'These templates still use the previous key. Re-encrypt them, publish them on GitHub, then remove the previous key in TGI Platform → Settings → Tools.',
+    'a mano': 'Open Mockup Studio from TGI Platform to change the key.',
+  };
+
+  function aggiornaNotaChiave() {
+    const { quale } = MK.accesso.stato();
+    $('ed-nota-chiave').textContent = NOTE_CHIAVE[quale] || 'Templates are not encrypted.';
+    $('ed-ricifra').hidden = quale !== 'precedente';
   }
 
-  async function cambiaPassword(e) {
-    e.preventDefault();
-    const nuova = $('ed-nuova-password').value, ripeti = $('ed-conferma-password').value;
-    if (nuova.length < 8) return avvisa('The password must be at least 8 characters long.', 'errore');
-    if (nuova !== ripeti) return avvisa('The two passwords do not match.', 'errore');
+  // Dopo New key nella piattaforma: tutti i template passano dalla chiave precedente a quella attuale.
+  async function ricifra() {
     if (ed.modificato && !window.confirm('Unsaved changes to the open template will not be included. Continue?')) return;
-    const bottone = $('ed-cambia-password');
+    const bottone = $('ed-ricifra');
     const vecchia = { protezione: T.protezione(), chiave: T.chiave() };
     bottone.disabled = true;
     try {
@@ -979,7 +980,7 @@
       bottone.textContent = 'Encrypting…';
       const tutti = [];
       for (const v of T.elenco) tutti.push(await T.carica(v.id));
-      const nuovaProt = await MK.cifra.nuovaProtezione(nuova);
+      const nuovaProt = await MK.cifra.nuovaProtezione(MK.accesso.stato().attuale);
       T.impostaProtezione(nuovaProt.protezione, nuovaProt.chiave);
       const files = [];
       for (const t of tutti) {
@@ -989,20 +990,18 @@
       files.push({ nome: 'elenco.js', blob: new Blob([await T.fileElenco()], { type: 'text/javascript' }) });
       if (inCartella) await salvaFiles(files);
       else await A.scaricaTutti(files);
-      await MK.accesso.aggiornaChiaveRicordata(nuovaProt.chiave, nuovaProt.protezione);
-      $('ed-nuova-password').value = '';
-      $('ed-conferma-password').value = '';
-      $('btn-esci').hidden = false;
+      MK.accesso.segnaRicifrati();
       aggiornaNotaSalva();
       avvisa(inCartella
-        ? 'Password set and templates re-encrypted. Now publish them on GitHub and give the new password to the team.'
-        : 'Password set: move the downloaded files into the templates folder, publish them on GitHub and give the new password to the team.', 'ok');
+        ? 'Templates re-encrypted. Now publish them on GitHub.'
+        : 'Templates re-encrypted: move the downloaded files into the templates folder, then publish them on GitHub.', 'ok');
     } catch (err) {
       T.impostaProtezione(vecchia.protezione, vecchia.chiave);
-      if (err.name !== 'AbortError') avvisa('Password change failed: ' + err.message, 'errore');
+      if (err.name !== 'AbortError') avvisa('Re-encryption failed: ' + err.message, 'errore');
     } finally {
       bottone.disabled = false;
-      aggiornaNotaPassword();
+      bottone.textContent = 'Re-encrypt with the new key';
+      aggiornaNotaChiave();
     }
   }
 
@@ -1098,7 +1097,7 @@
       });
     }
     $('ed-salva').addEventListener('click', salvaInCartella);
-    $('ed-form-password').addEventListener('submit', cambiaPassword);
+    $('ed-ricifra').addEventListener('click', ricifra);
     $('ed-scarica').addEventListener('click', scaricaFile);
     $('ed-adatta').addEventListener('click', adatta);
     $('ed-100').addEventListener('click', () => {

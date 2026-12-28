@@ -3,7 +3,7 @@
   'use strict';
 
   const CARTELLA = 'templates/';
-  const elenco = [];          // [{ id, nome, file }] — con la password, i nomi sono in chiaro solo dopo l'accesso
+  const elenco = [];          // [{ id, nome, file }] — se cifrati, i nomi sono in chiaro solo dopo l'accesso
   const registrati = {};      // id -> template in chiaro
   const cifrati = {};         // id -> template ancora cifrato
   const inAttesa = {};        // id -> funzione che segnala l'arrivo del file
@@ -71,11 +71,11 @@
       }
     }
     if (registrati[id]) return registrati[id];
-    if (!sicurezza.chiave) throw new Error('The team password is needed to open this template');
+    if (!sicurezza.chiave) throw new Error('The key is needed to open this template');
     try {
       registrati[id] = await MK.cifra.decifraTemplate(sicurezza.chiave, cifrati[id]);
     } catch (e) {
-      throw new Error('Cannot open the template: it is encrypted with a different password');
+      throw new Error('Cannot open the template: it is encrypted with a different key');
     }
     delete cifrati[id];
     return registrati[id];
@@ -94,11 +94,11 @@
     return immagini.get(url);
   }
 
-  // Contenuto dei file da salvare nella cartella templates/ (cifrati se la piattaforma ha la password).
+  // Contenuto dei file da salvare nella cartella templates/ (cifrati se l'elenco ha una protezione).
   async function fileTemplate(t) {
     if (sicurezza.protezione) {
       const pacchetto = await MK.cifra.cifraTemplate(sicurezza.chiave, t);
-      return '/* Template Mockup Studio, cifrato con la password del team */\nMockupTool.registraTemplateCifrato(' + JSON.stringify(pacchetto) + ');\n';
+      return '/* Template Mockup Studio, cifrato */\nMockupTool.registraTemplateCifrato(' + JSON.stringify(pacchetto) + ');\n';
     }
     return '/* Template Mockup Studio: ' + t.nome.replace(/\*\//g, '') + ' */\nMockupTool.registraTemplate(' + JSON.stringify(t) + ');\n';
   }
@@ -110,7 +110,7 @@
       righe.push('  ' + JSON.stringify({ id: v.id, nome, file: v.file }));
     }
     const protezione = sicurezza.protezione ? ',\n' + JSON.stringify(sicurezza.protezione) : '';
-    return '/* Elenco dei template di Mockup Studio' + (sicurezza.protezione ? ' (nomi cifrati con la password del team)' : '') + ' */\n' +
+    return '/* Elenco dei template di Mockup Studio' + (sicurezza.protezione ? ' (nomi cifrati)' : '') + ' */\n' +
       'MockupTool.elencoTemplate([\n' + righe.join(',\n') + '\n]' + protezione + ');\n';
   }
 
@@ -119,11 +119,11 @@
     const t = testo.trim();
     let m = /registraTemplateCifrato\(([\s\S]*)\);?\s*$/.exec(t);
     if (m) {
-      if (!sicurezza.chiave) throw new Error('The team password is needed');
+      if (!sicurezza.chiave) throw new Error('The key is needed');
       try {
         return await MK.cifra.decifraTemplate(sicurezza.chiave, JSON.parse(m[1]));
       } catch (e) {
-        throw new Error('The file is encrypted with a different password');
+        throw new Error('The file is encrypted with a different key');
       }
     }
     m = /registraTemplate\(([\s\S]*)\);?\s*$/.exec(t);

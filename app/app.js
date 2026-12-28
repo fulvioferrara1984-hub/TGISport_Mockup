@@ -1148,7 +1148,6 @@
   // ---------- eventi ----------
   function collegaEventi() {
     document.querySelectorAll('.schede button').forEach((b) => b.addEventListener('click', () => mostraVista(b.dataset.vista)));
-    $('btn-esci').addEventListener('click', () => MK.accesso.esci());
 
     $('sel-cliente').addEventListener('change', (e) => selezionaCliente(e.target.value));
     $('sel-tipo').addEventListener('click', (e) => {
