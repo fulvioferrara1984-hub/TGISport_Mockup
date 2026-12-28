@@ -6,6 +6,7 @@
   const elenco = [];          // [{ id, nome, file }] — se cifrati, i nomi sono in chiaro solo dopo l'accesso
   const registrati = {};      // id -> template in chiaro
   const cifrati = {};         // id -> template ancora cifrato
+  const impronte = {};        // id -> IV dei dati cifrati letti o scritti da questa pagina: se nella cartella è diverso, lì c'è un'altra versione
   const inAttesa = {};        // id -> funzione che segnala l'arrivo del file
   const immagini = new Map(); // dataURL -> Promise<HTMLImageElement>
   const sicurezza = { protezione: null, chiave: null };
@@ -77,6 +78,7 @@
     } catch (e) {
       throw new Error('Cannot open the template: it is encrypted with a different key');
     }
+    impronte[id] = cifrati[id].dati.iv;
     delete cifrati[id];
     return registrati[id];
   }
@@ -112,6 +114,17 @@
     const protezione = sicurezza.protezione ? ',\n' + JSON.stringify(sicurezza.protezione) : '';
     return '/* Elenco dei template di Mockup Studio' + (sicurezza.protezione ? ' (nomi cifrati)' : '') + ' */\n' +
       'MockupTool.elencoTemplate([\n' + righe.join(',\n') + '\n]' + protezione + ');\n';
+  }
+
+  // Voci e sale di un elenco.js scritto da fileElenco.
+  function leggiElenco(testo) {
+    const [voci, protezione] = JSON.parse('[' + /elencoTemplate\(([\s\S]*)\);?\s*$/.exec(testo.trim())[1] + ']');
+    return { voci, sale: protezione ? protezione.sale : null };
+  }
+
+  function improntaDi(testo) {
+    const m = /"dati":\{"iv":"([^"]+)"/.exec(testo);
+    return m ? m[1] : null;
   }
 
   // Legge un file template esportato (anche da un'altra postazione), cifrato o in chiaro.
@@ -154,7 +167,7 @@
 
   MK.template = {
     elenco, registrati, caricaElenco, carica, impostaChiave, registraInMemoria, immagineScena,
-    fileTemplate, fileElenco, leggiFileTemplate, slug, nuovoId, impostaProtezione,
+    fileTemplate, fileElenco, leggiElenco, improntaDi, impronte, leggiFileTemplate, slug, nuovoId, impostaProtezione,
     protezione: () => sicurezza.protezione,
     chiave: () => sicurezza.chiave,
   };

@@ -885,11 +885,16 @@
   async function preparaFile() {
     const t = clona(ed.template);
     T.registraInMemoria(t);
-    const voce = T.elenco.find((v) => v.id === t.id);
-    return [
-      { nome: voce.file, blob: new Blob([await T.fileTemplate(t)], { type: 'text/javascript' }) },
-      { nome: 'elenco.js', blob: new Blob([await T.fileElenco()], { type: 'text/javascript' }) },
-    ];
+    return [await filePerTemplate(t), await filePerElenco()];
+  }
+
+  async function filePerTemplate(t) {
+    const testo = await T.fileTemplate(t);
+    return { nome: T.elenco.find((v) => v.id === t.id).file, blob: new Blob([testo], { type: 'text/javascript' }), id: t.id, impronta: T.improntaDi(testo) };
+  }
+
+  async function filePerElenco() {
+    return { nome: 'elenco.js', blob: new Blob([await T.fileElenco()], { type: 'text/javascript' }) };
   }
 
   // Chiede (o riusa) l'accesso alla cartella templates: va fatto subito dopo il clic, prima dei calcoli lunghi.
@@ -909,9 +914,28 @@
     }
   }
 
+  // elenco.js si riscrive intero con le voci e il sale di questa pagina: se nella cartella c'è altro (template salvati ma non pubblicati, chiave già
+  // cambiata, versione vecchia) si perderebbe. Senza id (ricifratura) si riscrivono tutti i template, quindi devono essere proprio quelli.
+  async function controllaCartella(id) {
+    if (!(await cartellaTemplate.esiste('elenco.js'))) return;   // cartella nuova, già confermata
+    const diversa = () => new Error('the templates folder and this page are not the same version. In GitHub Desktop publish or discard the changes of the folder, pull, then reload this page.');
+    let nella;
+    try { nella = T.leggiElenco(await cartellaTemplate.leggi('elenco.js')); } catch (e) { throw diversa(); }
+    const protezione = T.protezione();
+    if (nella.sale !== (protezione ? protezione.sale : null) || nella.voci.some((v) => !T.elenco.some((x) => x.id === v.id))) throw diversa();
+    if (!id && nella.voci.length !== T.elenco.length) throw diversa();
+    for (const v of nella.voci) {
+      if ((id && v.id !== id) || !T.impronte[v.id] || !(await cartellaTemplate.esiste(v.file))) continue;
+      if (T.improntaDi(await cartellaTemplate.leggi(v.file)) !== T.impronte[v.id]) throw diversa();
+    }
+  }
+
   // elenco.js per ultimo: se qualcosa si interrompe, l'elenco resta quello di prima.
   async function salvaFiles(files) {
-    for (const f of files.filter((x) => x.nome !== 'elenco.js')) await cartellaTemplate.salva(f.nome, f.blob);
+    for (const f of files.filter((x) => x.nome !== 'elenco.js')) {
+      await cartellaTemplate.salva(f.nome, f.blob);
+      T.impronte[f.id] = f.impronta;
+    }
     for (const f of files.filter((x) => x.nome === 'elenco.js')) await cartellaTemplate.salva(f.nome, f.blob);
   }
 
@@ -927,6 +951,7 @@
     if (!validaPerSalvare()) return;
     try {
       await ottieniCartellaTemplate();
+      await controllaCartella(ed.template.id);
       const files = await preparaFile();
       await salvaFiles(files);
       await dopoSalvataggio('Template saved to “' + cartellaTemplate.handle.name + '”: ' + files.map((f) => f.nome).join(' and '));
@@ -971,8 +996,11 @@
   // Dopo New key nella piattaforma: tutti i template passano dalla chiave precedente a quella attuale.
   async function ricifra() {
     if (ed.modificato && !window.confirm('Unsaved changes to the open template will not be included. Continue?')) return;
+    // senza la scelta della cartella (Safari) non si può controllare che cosa c'è dentro: lo dice chi la conosce
+    if (!A.supportato && !window.confirm('Are all the changes in your templates folder already on GitHub? Templates that are only in the folder would be lost.')) return;
     const bottone = $('ed-ricifra');
     const vecchia = { protezione: T.protezione(), chiave: T.chiave() };
+    let iniziata = false;
     bottone.disabled = true;
     try {
       const inCartella = A.supportato;
@@ -980,14 +1008,13 @@
       bottone.textContent = 'Encrypting…';
       const tutti = [];
       for (const v of T.elenco) tutti.push(await T.carica(v.id));
+      if (inCartella) await controllaCartella();
       const nuovaProt = await MK.cifra.nuovaProtezione(MK.accesso.stato().attuale);
       T.impostaProtezione(nuovaProt.protezione, nuovaProt.chiave);
       const files = [];
-      for (const t of tutti) {
-        const voce = T.elenco.find((v) => v.id === t.id);
-        files.push({ nome: voce.file, blob: new Blob([await T.fileTemplate(t)], { type: 'text/javascript' }) });
-      }
-      files.push({ nome: 'elenco.js', blob: new Blob([await T.fileElenco()], { type: 'text/javascript' }) });
+      for (const t of tutti) files.push(await filePerTemplate(t));
+      files.push(await filePerElenco());
+      iniziata = inCartella;
       if (inCartella) await salvaFiles(files);
       else await A.scaricaTutti(files);
       MK.accesso.segnaRicifrati();
@@ -997,7 +1024,9 @@
         : 'Templates re-encrypted: move the downloaded files into the templates folder, then publish them on GitHub.', 'ok');
     } catch (err) {
       T.impostaProtezione(vecchia.protezione, vecchia.chiave);
-      if (err.name !== 'AbortError') avvisa('Re-encryption failed: ' + err.message, 'errore');
+      if (err.name !== 'AbortError') avvisa(iniziata
+        ? 'Re-encryption stopped halfway (' + err.message + '): do not publish the folder. Try again now, or discard its changes in GitHub Desktop.'
+        : 'Re-encryption failed: ' + err.message, 'errore');
     } finally {
       bottone.disabled = false;
       bottone.textContent = 'Re-encrypt with the new key';

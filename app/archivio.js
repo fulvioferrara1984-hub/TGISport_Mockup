@@ -60,6 +60,9 @@
   Cartella.prototype.esiste = async function (nome) {
     try { await this.handle.getFileHandle(nome); return true; } catch (e) { return false; }
   };
+  Cartella.prototype.leggi = async function (nome) {
+    return (await (await this.handle.getFileHandle(nome)).getFile()).text();
+  };
   Cartella.prototype.salva = async function (nome, blob) {
     const fh = await this.handle.getFileHandle(nome, { create: true });
     const w = await fh.createWritable();

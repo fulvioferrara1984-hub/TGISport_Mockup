@@ -118,9 +118,10 @@ Strumenti utili nell'editor: rotella per lo zoom; trascina **dentro** una posizi
 - La chiave sta nella **Piattaforma TGI Sport**, che la consegna alla pagina solo a chi ha un account attivo con il ruolo giusto. La pagina non la conserva: a ogni apertura la chiede di nuovo.
 - **Cambiarla** (per esempio quando qualcuno lascia il team):
   1. *TGI Platform → Settings → Tools* → *New key* su Mockup Studio (solo Admin). I template si aprono ancora, con la chiave precedente;
-  2. apri Mockup Studio dalla piattaforma, scheda *Templates* → *Encryption key* → *Re-encrypt with the new key* → scegli la cartella `templates`;
-  3. pubblica i template su GitHub e controlla che il sito si apra e che *Encryption key* dica *Templates use the current key*;
-  4. in *Settings → Tools* togli la chiave precedente.
+  2. in GitHub Desktop controlla che la cartella sia allineata: niente da pubblicare e niente da scaricare (*Pull*). Se la cartella e la pagina non coincidono, Mockup Studio si ferma e lo dice;
+  3. apri Mockup Studio dalla piattaforma, scheda *Templates* → *Encryption key* → *Re-encrypt with the new key* → scegli la cartella `templates`;
+  4. pubblica i template su GitHub, aspetta un paio di minuti, **ricarica** il sito e controlla che *Encryption key* dica *Templates use the current key*;
+  5. in *Settings → Tools* togli la chiave precedente.
 - Non caricare mai su GitHub template non cifrati né file con la chiave.
 
 ## Cartelle
