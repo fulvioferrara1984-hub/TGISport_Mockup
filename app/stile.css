@@ -1,54 +1,61 @@
-/* Mockup Studio — stile allineato alla Piattaforma TGI Sport: Montserrat incluso nel sito, cinque grandezze di testo,
+/* Mockup Studio — stile allineato alla Piattaforma TGI Sport: Hanken Grotesk e Barlow Condensed inclusi nel sito, cinque grandezze di testo,
    tema scuro predefinito e chiaro. I colori si scrivono solo nei due blocchi dei temi, fuori si usano le variabili. */
 @font-face {
-  font-family: 'Montserrat';
-  src: url('font/montserrat-latin.woff2') format('woff2');
+  font-family: 'Hanken Grotesk';
+  src: url('font/hanken-grotesk-latin.woff2') format('woff2');
   font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('font/barlow-condensed-extrabold-latin.woff2') format('woff2');
+  font-weight: 800;
   font-display: swap;
 }
 
 :root {
+  --display: 'Barlow Condensed', 'Hanken Grotesk', sans-serif;
   color-scheme: dark;
-  --sfondo: #05070d;
-  --pannello: #0d1322;
-  --lato: #080c16;
-  --campo: #0a1020;
-  --inchiostro: #eef1f8;
-  --inchiostro-2: #b4bccd;
-  --inchiostro-3: #7b859b;
-  --linea: rgba(255, 255, 255, .07);
-  --linea-forte: rgba(255, 255, 255, .14);
-  --accento: #1f5cff;
-  --accento-sopra: #1a4fe0;
-  --accento-testo: #8fb4ff;    /* testo sul fondo tenue dell'accento */
-  --accento-tenue: rgba(31, 92, 255, .16);
-  --su-accento: #ffffff;
-  --link: #6ea2ff;
-  --marchio-gradiente: linear-gradient(90deg, #00e8fe, #0018fe);
-  --ok: #4cc77a;
-  --ok-tenue: rgba(76, 199, 122, .14);
-  --bordo-ok: rgba(76, 199, 122, .35);
-  --attenzione: #ff9a3c;
-  --attenzione-tenue: rgba(255, 154, 60, .14);
-  --errore: #ff6259;
-  --errore-tenue: rgba(255, 98, 89, .14);
-  --bordo-errore: rgba(255, 98, 89, .35);
+  --sfondo: #0b1236;
+  --pannello: #18214a;
+  --lato: #0b1236;
+  --campo: #0b1236;
+  --inchiostro: #ffffff;
+  --inchiostro-2: #a9a9b2;
+  --inchiostro-3: #8a93ad;
+  --linea: #28315c;
+  --linea-forte: #3a4470;
+  --accento: #00f2ff;
+  --accento-sopra: #00abff;
+  --accento-testo: #00f2ff;    /* testo sul fondo tenue dell'accento */
+  --accento-tenue: rgba(0, 242, 255, .14);
+  --su-accento: #0b1236;
+  --link: #00f2ff;
+  --marchio-gradiente: #00f2ff;
+  --ok: #d4ff3b;
+  --ok-tenue: rgba(212, 255, 59, .14);
+  --bordo-ok: rgba(212, 255, 59, .35);
+  --attenzione: #ffa92e;
+  --attenzione-tenue: rgba(255, 169, 46, .14);
+  --errore: #ff6f5e;
+  --errore-tenue: rgba(255, 90, 71, .12);
+  --bordo-errore: rgba(255, 90, 71, .35);
   --grigio-tenue: rgba(255, 255, 255, .06);
   --hover: rgba(255, 255, 255, .05);
-  --voce-attiva: rgba(255, 255, 255, .07);
-  --alone: radial-gradient(60% 60% at 70% 30%, rgba(40, 70, 255, .22), transparent 70%), radial-gradient(40% 50% at 20% 10%, rgba(0, 232, 254, .10), transparent 70%);
+  --voce-attiva: rgba(0, 242, 255, .12);
+  --alone: none;
   --ombra: none;
   --ombra-finestra: 0 20px 40px rgba(0, 0, 0, .5);
 
   /* il palco con la foto resta scuro in entrambi i temi: il chiaro non sovrascrive questi valori */
-  --palco: #05070d;
-  --palco-2: #0d1322;
+  --palco: #0b1236;
+  --palco-2: #18214a;
   --palco-linea: rgba(255, 255, 255, .1);
   --palco-attivo: rgba(255, 255, 255, .14);
   --palco-sopra: rgba(255, 255, 255, .07);
   --palco-chiaro: #ffffff;
-  --palco-testo: #b4bccd;
-  --palco-testo-2: #8d97ab;
+  --palco-testo: #a9a9b2;
+  --palco-testo-2: #8a93ad;
   --palco-giro: rgba(255, 255, 255, .25);
   --ombra-tela: 0 8px 40px rgba(0, 0, 0, .45);
   --ombra-lente: 0 8px 30px rgba(0, 0, 0, .5);
@@ -64,7 +71,7 @@
   --t-14: 14px;
   --t-16: 16px;
   --t-20: 20px;
-  font-family: 'Montserrat', system-ui, sans-serif;
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
   font-size: var(--t-14);
   color: var(--inchiostro);
   background: var(--sfondo);
@@ -72,35 +79,38 @@
 
 :root[data-tema="chiaro"] {
   color-scheme: light;
-  --sfondo: #edf0f5;
+  --sfondo: #ededea;
   --pannello: #ffffff;
   --lato: #ffffff;
   --campo: #ffffff;
-  --inchiostro: #0f1830;
-  --inchiostro-2: #4f5a70;
-  --inchiostro-3: #808ba0;
-  --linea: #dde2eb;
-  --linea-forte: #c6cdda;
-  --accento: #0b2ff0;
-  --accento-sopra: #0822c4;
-  --accento-testo: #0822c4;
-  --accento-tenue: #e8edff;
+  --inchiostro: #0b1236;
+  --inchiostro-2: #55555e;
+  --inchiostro-3: #656570;
+  --linea: #c9c9c4;
+  --linea-forte: #a9a9b2;
+  --accento: #0060ff;
+  --accento-sopra: #004bd2;
+  --accento-testo: #0047c8;
+  --accento-tenue: rgba(0, 96, 255, .10);
   --su-accento: #ffffff;
-  --link: #0b2ff0;
-  --ok: #137a41;
-  --ok-tenue: #e7f6ee;
-  --bordo-ok: #bfe5cf;
-  --attenzione: #a85000;
-  --attenzione-tenue: #fff4e0;
-  --errore: #c62f28;
-  --errore-tenue: #fdecea;
-  --bordo-errore: #f3c3bf;
-  --grigio-tenue: #eff2f6;
-  --hover: #f1f4f9;
-  --voce-attiva: #e8edff;
-  --alone: radial-gradient(50% 60% at 75% 20%, rgba(11, 47, 240, .07), transparent 70%);
-  --ombra: 0 1px 2px rgba(15, 24, 48, .04), 0 8px 24px rgba(15, 24, 48, .05);
-  --ombra-finestra: 0 20px 40px rgba(15, 24, 48, .2);
+  --link: #005af0;
+  --ok: #3f6b12;
+  --ok-tenue: #edf4e0;
+  --bordo-ok: #c7dca3;
+  --attenzione: #8a4a00;
+  --attenzione-tenue: #faeedd;
+  --errore: #b82a19;
+  --errore-tenue: #fbe8e4;
+  --bordo-errore: #ebbdb4;
+  --grigio-tenue: #e4e4e0;
+  --hover: #e4e4e0;
+  --voce-attiva: rgba(0, 96, 255, .10);
+  --alone: none;
+  --ombra: 0 1px 2px rgba(11, 18, 54, .05), 0 8px 24px rgba(11, 18, 54, .06);
+  --ombra-finestra: 0 20px 40px rgba(11, 18, 54, .2);
+
+  --marchio-gradiente: #0b1236;
+  --scacco: #dadad5;
 }
 
 * { box-sizing: border-box; }
@@ -465,3 +475,6 @@ button.primario:disabled { opacity: .5; cursor: not-allowed; }
   .barra { flex-wrap: wrap; height: auto; min-height: 48px; padding: 8px 12px; }
   .suggerimento { display: none; }
 }
+
+/* ---------- marchio 2027: i titoli in Barlow Condensed maiuscolo ---------- */
+h1, h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .005em; line-height: 1.05; }
