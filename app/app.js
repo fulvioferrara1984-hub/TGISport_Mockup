@@ -230,9 +230,34 @@
       nome.textContent = t.nome;
       const sotto = document.createElement('small');
       sotto.textContent = dettaglio(t);
-      b.append(nome, sotto);
+      b.append(sagoma(t), nome, sotto);
       contenitore.appendChild(b);
     }
+  }
+
+  // La forma della tipologia nelle sue proporzioni, dentro 36 × 18 px: si riconosce prima di leggere il nome.
+  function sagoma(t) {
+    const s = Math.min(36 / t.w, 18 / t.h);
+    const el = document.createElement('span');
+    el.className = 'sagoma';
+    el.setAttribute('aria-hidden', 'true');
+    const forma = document.createElement('i');
+    forma.className = t.forma;
+    forma.style.width = Math.round(t.w * s) + 'px';
+    forma.style.height = Math.round(t.h * s) + 'px';
+    el.appendChild(forma);
+    return el;
+  }
+
+  // Parte colorata dei cursori: dall'inizio al valore, oppure dal centro quando lo zero sta in mezzo (gli spostamenti).
+  function coloraCursori() {
+    document.querySelectorAll('input[type="range"]').forEach((c) => {
+      const min = Number(c.min), max = Number(c.max);
+      const quota = (v) => (v - min) / (max - min);
+      const zero = min < 0 ? quota(0) : -1, ora = quota(Number(c.value));   // -1: la parte colorata comincia dal bordo
+      c.style.setProperty('--da', Math.min(zero, ora));
+      c.style.setProperty('--a', Math.max(zero, ora));
+    });
   }
 
   async function avvia() {
@@ -805,6 +830,7 @@
     $('passo-composizione').classList.toggle('disattivo', !!(l.sorgente && l.composto));
     riempiCampioni();
     riempiCampioniLogo();
+    coloraCursori();
   }
 
   function fmt(v) {
@@ -1012,7 +1038,7 @@
     if (!stato.immagine) return;
     const palco = $('palco'), tela = $('tela');
     const W = stato.immagine.naturalWidth, H = stato.immagine.naturalHeight;
-    const pw = palco.clientWidth, ph = palco.clientHeight, m = 28;
+    const pw = palco.clientWidth, ph = palco.clientHeight, m = pw < 700 ? 12 : 28;
     let rx = 0, ry = 0, rw = W, rh = H;
     if (stato.zoom === 'dettaglio' && stato.scena && stato.scena.posizioni.length) {
       const b = riquadroPosizioni();
@@ -1353,6 +1379,6 @@
     }
   }
 
-  MK.app = { riempiTipi, stato, avvisa, esc, ricorda, ricordato, templateAggiornato, mostraVista, caricaLogo, salva, render, blobPNG, blobJPG };
+  MK.app = { riempiTipi, coloraCursori, stato, avvisa, esc, ricorda, ricordato, templateAggiornato, mostraVista, caricaLogo, salva, render, blobPNG, blobJPG };
   document.addEventListener('DOMContentLoaded', avvia);
 })(window.MK = window.MK || {});
