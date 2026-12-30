@@ -356,6 +356,7 @@
     $('ed-spessore-prof').value = sp.profondita;
     $('ed-spessore-out').textContent = String(sp.profondita) + ' px';
     $('ed-spessore-lato').value = sp.lato || 'auto';
+    MK.app.coloraCursori();
   }
 
   function modificaSpessore(cambi) {
@@ -390,10 +391,10 @@
 
   function aggiornaNotaSalva() {
     const nota = $('ed-nota-salva');
+    $('ed-da-salvare').hidden = !(ed.template && ed.modificato);
     if (!ed.template) { nota.textContent = ''; return; }
-    const stato = ed.modificato ? '<b>Unsaved changes.</b> ' : '';
     const cifrati = T.protezione() ? ', encrypted' : '';
-    nota.innerHTML = stato + (A.supportato
+    nota.innerHTML = (A.supportato
       ? 'Choose the Mockup Studio <code>templates</code> folder: <code>' + esc(nomeFile()) + '</code> and <code>elenco.js</code> will be written there' + cifrati + '.'
       : '<code>' + esc(nomeFile()) + '</code> and <code>elenco.js</code> will be downloaded' + cifrati + ': move them into the <code>templates</code> folder (replacing the old list).');
     $('ed-salva').hidden = !A.supportato;
@@ -411,7 +412,7 @@
     if (!ed.immagine) return;
     const { w, h } = dimPalco();
     if (w < 60 || h < 60) return;
-    const iw = ed.immagine.naturalWidth, ih = ed.immagine.naturalHeight, m = 24;
+    const iw = ed.immagine.naturalWidth, ih = ed.immagine.naturalHeight, m = w < 700 ? 12 : 24;
     const s = Math.min((w - 2 * m) / iw, (h - 2 * m) / ih);
     ed.vista = { s, tx: (w - iw * s) / 2, ty: (h - ih * s) / 2 };
     disegna();

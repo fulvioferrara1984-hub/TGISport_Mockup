@@ -42,7 +42,7 @@ Per ogni cliente compaiono le tipologie per cui il template ha almeno un'immagin
    - **Artwork background**: un colore (quelli presi dal logo, bianco, nero o uno qualsiasi) oppure **trasparente** (il primo quadratino a scacchi): il PNG di produzione avrà solo il logo. Nel mockup attorno al logo si vede la foto, quindi serve una foto senza vecchi loghi in quella posizione.
    - Dimensione e posizione del logo.
 4. **Positions**: scegli dove inserire il logo; passando il mouse su una posizione, si evidenzia nell'anteprima. Se l'immagine ha delle **competizioni** (es. i tappeti con enilive e 1xbet), scegli *Domestic* o *International*: sulle posizioni fisse (i tappeti interni) va la grafica di quella competizione.
-5. **Save**: scrivi il nome del brand (*Brand name*) e premi *Save PNG + JPG*. Si ottengono:
+5. **Save**: scrivi il nome del brand (*Brand name*) e premi *Save PNG + JPG*, che con *PNG only* e *JPG only* resta sempre in vista ai piedi della colonna. Si ottengono:
    - `Brand_<tipologia>.png` (es. `Brand_CC.png`, `Brand_Retroporta_ground.png`) → file per la produzione
    - `Brand_<tipologia>.jpg` → mockup da inviare al cliente; se c'è una competizione il suo nome è aggiunto al JPG (es. `Brand_MATS_International.jpg`)
 
@@ -56,7 +56,7 @@ Un file Photoshop si carica come gli altri: il logo entra com'è nell'immagine f
 
 Quando cambi le spunte il logo viene ricomposto dalla piattaforma, che non riproduce tutto quello che fa Photoshop: ombre, bagliori, tracce, sfumature sovrapposte e livelli di regolazione mancano. In quel caso un avviso dice quali livelli controllare. Se il risultato non va bene, serve un PNG esportato da Photoshop.
 
-In anteprima: *Detail* ingrandisce sulle posizioni, *Hold for original* (tenuto premuto) mostra la foto senza logo.
+In anteprima: *Detail* ingrandisce sulle posizioni, *Hold for original* (tenuto premuto) mostra la foto senza logo. Sul telefono l'anteprima sta in alto e resta ferma mentre si scorrono i passi.
 
 ### Due brand sui tappeti (*Two brands*)
 
@@ -96,7 +96,7 @@ Nella scheda **Templates**:
 4. **Dai un nome chiaro alle posizioni** (es. *Outer Left*): è quello che si vede in *Create mockup*.
 5. **Bleed (px)**: lascia 0 con foto pulite; metti 0,6–0,7 se nella foto c'è già un vecchio logo da coprire.
 6. **Controlla** con *Show test artwork*: il motivo deve coprire esattamente la zona e la scritta *TOP* deve stare dalla parte lontana del campo.
-7. *Save to the templates folder* e scegli la cartella `templates` del progetto (solo la prima volta). I file vengono salvati **già cifrati**. Con Safari: *Download the files* e sposta i due file nella cartella `templates`, sostituendo `elenco.js`.
+7. *Save to the templates folder*, ai piedi della colonna (finché non salvi sopra si legge *Unsaved changes*), e scegli la cartella `templates` del progetto (solo la prima volta). I file vengono salvati **già cifrati**. Con Safari: *Download the files* e sposta i due file nella cartella `templates`, sostituendo `elenco.js`.
 8. Prova il nuovo cliente in *Create mockup* con un logo di `loghi-di-prova`.
 9. **Pubblica** per i colleghi: in GitHub Desktop scrivi una descrizione generica (es. "Aggiornamento template": il repository è pubblico), *Commit to main*, poi *Push origin*. Il sito si aggiorna da solo in un paio di minuti.
 
@@ -128,7 +128,7 @@ Strumenti utili nell'editor: rotella per lo zoom; trascina **dentro** una posizi
 
 ```
 Mockup Studio.html   ← da aprire (index.html la apre in automatico sul sito)
-app/                 ← programma (non serve toccarlo)
+app/                 ← programma (non serve toccarlo; a ogni modifica si alza il numero dopo «?v=» in Mockup Studio.html)
 templates/           ← un file cifrato per cliente + elenco.js
 Logo/                ← logo TGI Sport mostrato nella piattaforma
 loghi-di-prova/      ← loghi finti per fare prove
